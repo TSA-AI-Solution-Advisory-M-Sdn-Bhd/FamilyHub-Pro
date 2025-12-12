@@ -1,0 +1,8 @@
+{
+  "name": "FamilyHub Pro",
+  "description": "Smart Family Manager - Multi-property management, health schedule, inventory & bill assistant",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
