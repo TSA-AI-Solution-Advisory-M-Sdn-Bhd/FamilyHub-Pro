@@ -1,6 +1,7 @@
+
 import React, { useState } from 'react';
 import { Reminder, Contact } from '../types';
-import { ChevronLeft, ChevronRight, Clock, MapPin, CheckCircle2, Circle, Plus, BellRing, Repeat, Calendar as CalendarIcon, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, MapPin, CheckCircle2, Circle, Plus, BellRing, Repeat, Calendar as CalendarIcon, Users } from 'lucide-react';
 import Modal from '../components/Modal';
 
 interface CalendarFeatureProps {
@@ -68,7 +69,7 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
       setIsModalOpen(false);
       
       // Mock System Notification
-      alert(`System Notification: Reminder automatically sent to ${newReminder.person}`);
+      alert(`System Notification: Shared reminder sent to ${newReminder.person}`);
 
       setNewReminder({ 
           title: '', 
@@ -191,8 +192,11 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                                     <span>{reminder.time}</span>
                                 </div>
                                 <div className="flex items-center space-x-1">
-                                    <MapPin size={14} />
-                                    <span>{reminder.person}</span>
+                                    {/* Visual indicator that this is a shared event assigned to someone */}
+                                    <div className={`flex items-center space-x-1 px-1.5 py-0.5 rounded-md ${reminder.person === 'Everyone' ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100'}`}>
+                                        <Users size={12} />
+                                        <span>{reminder.person}</span>
+                                    </div>
                                 </div>
                                 {reminder.repeat && reminder.repeat !== 'none' && (
                                     <div className="flex items-center space-x-1 text-indigo-500">
@@ -292,7 +296,7 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
 
             {/* Member Selector */}
              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">Assign To</label>
+                <label className="block text-xs font-medium text-slate-500 mb-1">Assign To (Shared Calendar)</label>
                 <div className="relative">
                     <select 
                         value={newReminder.person} 
@@ -301,7 +305,7 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                     >
                         <option value="">Select Member...</option>
                         {contacts.map(contact => (
-                            <option key={contact.id} value={contact.name}>{contact.name}</option>
+                            <option key={contact.id} value={contact.name}>{contact.name} ({contact.role || 'Member'})</option>
                         ))}
                          <option value="Everyone">Everyone</option>
                     </select>
@@ -309,6 +313,9 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                         <BellRing size={16} />
                     </div>
                 </div>
+                <p className="text-[10px] text-slate-400 mt-1 pl-1">
+                    Selected member (and all subscribed family) will see this event.
+                </p>
             </div>
 
             <button 

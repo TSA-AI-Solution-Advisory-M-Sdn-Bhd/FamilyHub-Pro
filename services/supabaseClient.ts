@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 // Get these from your Supabase project settings
 // Use a fallback to empty object to prevent "undefined is not an object" error if env is missing
-const env = (import.meta.env || {}) as any;
+const env = (import.meta as any).env || {};
 const supabaseUrl = env.VITE_SUPABASE_URL;
 const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY;
 

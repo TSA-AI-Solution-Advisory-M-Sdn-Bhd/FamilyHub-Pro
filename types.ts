@@ -1,3 +1,4 @@
+
 export enum ViewState {
   HOME = 'HOME',
   CALENDAR = 'CALENDAR',
@@ -74,12 +75,17 @@ export interface Subscription {
   icon: string;
 }
 
+export type SubscriptionPlan = 'free' | 'monthly' | 'yearly';
+
 export interface UserProfile {
   id: string;
   name: string;
   monthlyIncome: number;
   monthlyExpenseTarget: number;
   language: string;
+  subscriptionPlan: SubscriptionPlan;
+  subscriptionExpiry?: string;
+  isPro: boolean;
 }
 
 export interface ChatMessage {
@@ -97,6 +103,7 @@ export interface Contact {
   avatar: string;
   lastMessage: string;
   online: boolean;
+  role?: 'parent' | 'child' | 'spouse' | 'other';
 }
 
 export interface SystemPrompts {

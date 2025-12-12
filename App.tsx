@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import Navigation from './components/Navigation';
 import Dashboard from './features/Dashboard';
@@ -24,7 +25,15 @@ const MOCK_CONTACTS: Contact[] = [
     { id: '1', name: 'Family Group', avatar: 'https://ui-avatars.com/api/?name=Family&background=6366f1&color=fff', lastMessage: 'Welcome to FamilyHub!', online: true }
 ];
 
-const DEFAULT_PROFILE: UserProfile = { id: 'admin', name: 'Admin User', monthlyIncome: 0, monthlyExpenseTarget: 5000, language: 'en' };
+const DEFAULT_PROFILE: UserProfile = { 
+  id: 'admin', 
+  name: 'Admin User', 
+  monthlyIncome: 0, 
+  monthlyExpenseTarget: 5000, 
+  language: 'en',
+  subscriptionPlan: 'free',
+  isPro: false
+};
 
 const DEFAULT_SETTINGS: AppSettings = {
   currency: 'CNY', language: 'en', aiProvider: 'gemini', aiApiKey: '', aiModel: 'gemini-2.5-flash'
@@ -208,7 +217,7 @@ const App: React.FC = () => {
     }
   };
 
-  const handleInviteMember = (email: string) => {
+  const handleInviteMember = (email: string, role: Contact['role']) => {
       const name = email.split('@')[0];
       const newContact: Contact = {
           id: Date.now().toString(),
@@ -216,10 +225,11 @@ const App: React.FC = () => {
           email: email,
           avatar: `https://ui-avatars.com/api/?name=${name}&background=random`,
           lastMessage: 'Joined the family group',
-          online: true
+          online: true,
+          role: role
       };
       addContact(newContact);
-      alert(`Invitation sent to ${email}.`);
+      alert(`Invitation sent to ${email} as ${role}.`);
   };
 
   const handleAIRequest = (mode: 'family' | 'personal' | 'counselor') => {
@@ -331,6 +341,7 @@ const App: React.FC = () => {
                 onChangeView={setCurrentView}
                 onUpdateSystemPrompts={setSystemPrompts}
                 onUpdateSettings={setAppSettings}
+                userProfile={userProfile}
             />
         );
       default:

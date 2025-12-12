@@ -1,8 +1,10 @@
+
 import React, { useState, useEffect } from 'react';
 import { UserProfile, Bill, AppSettings, Reminder } from '../types';
-import { User, Wallet, Target, Bot, ChevronRight, TrendingUp, Globe } from 'lucide-react';
+import { User, Wallet, Target, Bot, ChevronRight, TrendingUp, Globe, Crown, CheckCircle2 } from 'lucide-react';
 import PersonalAssistantWidget from '../components/PersonalAssistantWidget';
-import { WORLD_LANGUAGES } from '../constants';
+import { WORLD_LANGUAGES, getCurrencySymbol } from '../constants';
+import Modal from '../components/Modal';
 
 interface ProfileFeatureProps {
     profile: UserProfile;
@@ -26,6 +28,7 @@ const ProfileFeature: React.FC<ProfileFeatureProps> = ({
     currentPropertyId
 }) => {
     const [isEditing, setIsEditing] = useState(false);
+    const [isSubModalOpen, setIsSubModalOpen] = useState(false);
     
     // Use string state for inputs to allow empty values (deleting 0)
     const [incomeInput, setIncomeInput] = useState(profile.monthlyIncome.toString());
@@ -57,8 +60,24 @@ const ProfileFeature: React.FC<ProfileFeatureProps> = ({
         setIsEditing(false);
     };
 
-    const currencySymbol = settings.currency === 'USD' ? '$' : settings.currency === 'CNY' ? '¥' : settings.currency === 'EUR' ? '€' : settings.currency === 'GBP' ? '£' : '¥';
-    // Better handling for the user profile stat card currency display if needed, but for now using app setting default
+    const handleSubscribe = (plan: 'monthly' | 'yearly') => {
+        // Mock Payment Processing
+        const expiry = new Date();
+        if (plan === 'monthly') expiry.setMonth(expiry.getMonth() + 1);
+        else expiry.setFullYear(expiry.getFullYear() + 1);
+
+        onUpdateProfile({
+            ...profile,
+            isPro: true,
+            subscriptionPlan: plan,
+            subscriptionExpiry: expiry.toISOString().split('T')[0]
+        });
+        setIsSubModalOpen(false);
+        alert(`Successfully subscribed to ${plan} plan! You can now invite family members.`);
+    };
+
+    // Correctly get currency symbol based on global settings
+    const currencySymbol = getCurrencySymbol(settings.currency);
 
     return (
         <div className="p-4 pb-24 space-y-6 animate-fadeIn bg-slate-50 min-h-screen relative">
@@ -89,13 +108,42 @@ const ProfileFeature: React.FC<ProfileFeatureProps> = ({
                             className="text-lg font-bold text-slate-800 border-b border-slate-300 outline-none w-full bg-transparent"
                         />
                     ) : (
-                        <h3 className="text-lg font-bold text-slate-800">{nameInput}</h3>
+                        <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            {nameInput}
+                            {profile.isPro && <Crown size={16} className="text-amber-500 fill-amber-500" />}
+                        </h3>
                     )}
-                    <p className="text-xs text-slate-500">Family Member</p>
+                    <p className="text-xs text-slate-500">{profile.isPro ? `${profile.subscriptionPlan === 'monthly' ? 'Monthly' : 'Yearly'} Member` : 'Free User'}</p>
                 </div>
             </div>
 
-            {/* Language Settings (Only visible in Edit or if needed) */}
+            {/* Subscription Banner */}
+            {!profile.isPro ? (
+                 <div 
+                    onClick={() => setIsSubModalOpen(true)}
+                    className="bg-gradient-to-r from-amber-500 to-orange-500 p-4 rounded-2xl text-white shadow-lg shadow-orange-200 cursor-pointer hover:scale-[1.01] transition-transform"
+                >
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <div className="bg-white/20 p-2 rounded-lg">
+                                <Crown size={20} className="text-white" />
+                            </div>
+                            <div>
+                                <h4 className="font-bold">Upgrade to Family Plan</h4>
+                                <p className="text-[10px] opacity-90">Invite Parents, Kids & Spouse</p>
+                            </div>
+                        </div>
+                        <ChevronRight />
+                    </div>
+                </div>
+            ) : (
+                <div className="bg-slate-900 text-slate-300 p-4 rounded-2xl text-xs flex justify-between items-center">
+                    <span>Family Plan Active</span>
+                    <span>Expires: {profile.subscriptionExpiry}</span>
+                </div>
+            )}
+
+            {/* Language Settings */}
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
                 <div className="flex items-center space-x-2 mb-2 text-slate-500">
                     <Globe size={16} />
@@ -197,6 +245,46 @@ const ProfileFeature: React.FC<ProfileFeatureProps> = ({
                 currentPropertyId={currentPropertyId} 
                 settings={settings}
             />
+
+            {/* Subscription Modal */}
+            <Modal isOpen={isSubModalOpen} onClose={() => setIsSubModalOpen(false)} title="Family Plan Subscription">
+                <div className="space-y-4">
+                    <div className="text-center mb-6">
+                        <div className="inline-block p-4 rounded-full bg-amber-100 text-amber-500 mb-2">
+                            <Crown size={32} />
+                        </div>
+                        <h3 className="text-lg font-bold text-slate-800">Unlock Family Features</h3>
+                        <p className="text-sm text-slate-500 mt-1">Share calendars, manage bills together, and add Parents, Kids & Spouse.</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div onClick={() => handleSubscribe('monthly')} className="border-2 border-slate-100 hover:border-indigo-500 rounded-2xl p-4 cursor-pointer transition-colors text-center">
+                            <div className="text-lg font-bold text-slate-800">$4.99</div>
+                            <div className="text-xs text-slate-500">/ Month</div>
+                        </div>
+                        <div onClick={() => handleSubscribe('yearly')} className="border-2 border-indigo-500 bg-indigo-50 rounded-2xl p-4 cursor-pointer transition-colors text-center relative overflow-hidden">
+                            <div className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 absolute top-0 right-0 rounded-bl-lg">SAVE 20%</div>
+                            <div className="text-lg font-bold text-indigo-900">$49.99</div>
+                            <div className="text-xs text-indigo-600">/ Year</div>
+                        </div>
+                    </div>
+
+                    <div className="space-y-2 mt-4">
+                        <div className="flex items-center gap-2 text-sm text-slate-600">
+                            <CheckCircle2 size={16} className="text-green-500" />
+                            <span>Unlimited Family Members</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-slate-600">
+                            <CheckCircle2 size={16} className="text-green-500" />
+                            <span>Shared Family Calendar</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-slate-600">
+                            <CheckCircle2 size={16} className="text-green-500" />
+                            <span>Advanced AI Financial Reports</span>
+                        </div>
+                    </div>
+                </div>
+            </Modal>
         </div>
     );
 };

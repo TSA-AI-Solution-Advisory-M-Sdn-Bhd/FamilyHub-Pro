@@ -1,6 +1,7 @@
+
 import React, { useState, useRef } from 'react';
-import { Property, Contact, ViewState, SystemPrompts, AppSettings } from '../types';
-import { Home, Trash2, Plus, Users, ChevronRight, Settings, MessageSquare, Mail, Loader2, Image as ImageIcon, Camera, Globe, Coins, Brain, Key } from 'lucide-react';
+import { Property, Contact, ViewState, SystemPrompts, AppSettings, UserProfile } from '../types';
+import { Home, Trash2, Plus, Users, ChevronRight, Settings, MessageSquare, Mail, Loader2, Image as ImageIcon, Camera, Globe, Coins, Brain, Key, Crown } from 'lucide-react';
 import Modal from '../components/Modal';
 import { WORLD_CURRENCIES, WORLD_LANGUAGES } from '../constants';
 
@@ -9,9 +10,10 @@ interface AdminFeatureProps {
     contacts: Contact[];
     systemPrompts: SystemPrompts;
     appSettings: AppSettings;
+    userProfile: UserProfile;
     onAddProperty: (p: Property) => void;
     onDeleteProperty: (id: string) => void;
-    onInviteMember: (email: string) => void;
+    onInviteMember: (email: string, role: Contact['role']) => void;
     onChangeView: (view: ViewState) => void;
     onUpdateSystemPrompts: (prompts: SystemPrompts) => void;
     onUpdateSettings: (settings: AppSettings) => void;
@@ -22,6 +24,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
     contacts, 
     systemPrompts,
     appSettings,
+    userProfile,
     onAddProperty, 
     onDeleteProperty,
     onInviteMember,
@@ -41,6 +44,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
     // Invite Member Modal State
     const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
     const [inviteEmail, setInviteEmail] = useState('');
+    const [inviteRole, setInviteRole] = useState<Contact['role']>('spouse');
     const [isInviting, setIsInviting] = useState(false);
 
     // Settings Modal
@@ -89,11 +93,21 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
         setIsInviting(true);
         // Simulate network delay for sending email
         setTimeout(() => {
-            onInviteMember(inviteEmail);
+            onInviteMember(inviteEmail, inviteRole);
             setIsInviting(false);
             setIsInviteModalOpen(false);
             setInviteEmail('');
+            setInviteRole('spouse');
         }, 1500);
+    };
+
+    const handleOpenInvite = () => {
+        if (!userProfile.isPro && contacts.length > 1) {
+            // Already has user + someone else (or just strictly enforce Pro for any invite)
+            alert("Upgrade to Family Plan to invite Parents, Kids, and Spouse.");
+            return;
+        }
+        setIsInviteModalOpen(true);
     };
 
     return (
@@ -106,20 +120,24 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
             </div>
 
             {/* Admin Profile Card */}
-            <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-xl shadow-slate-200 mb-8 flex items-center space-x-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full flex items-center justify-center text-2xl font-bold">
-                    A
+            <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-xl shadow-slate-200 mb-8 flex items-center space-x-4 relative overflow-hidden">
+                <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full flex items-center justify-center text-2xl font-bold z-10">
+                    {userProfile.name.charAt(0)}
                 </div>
-                <div>
-                    <h3 className="text-lg font-bold">Admin User</h3>
-                    <p className="text-slate-400 text-xs">Super Admin</p>
+                <div className="z-10">
+                    <h3 className="text-lg font-bold flex items-center gap-2">
+                        {userProfile.name}
+                        {userProfile.isPro && <Crown size={16} className="text-amber-400 fill-amber-400" />}
+                    </h3>
+                    <p className="text-slate-400 text-xs">{userProfile.isPro ? 'Pro Subscription' : 'Free Plan'}</p>
                 </div>
                 <div 
                     onClick={() => { setTempSettings(appSettings); setIsSettingsModalOpen(true); }}
-                    className="ml-auto p-2 bg-white/10 rounded-full cursor-pointer hover:bg-white/20"
+                    className="ml-auto p-2 bg-white/10 rounded-full cursor-pointer hover:bg-white/20 z-10"
                 >
                     <Settings size={20} />
                 </div>
+                {userProfile.isPro && <div className="absolute -top-10 -right-10 w-40 h-40 bg-indigo-500/30 blur-3xl rounded-full"></div>}
             </div>
 
             {/* Settings Quick Access */}
@@ -214,7 +232,10 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                                 <div className="flex items-center space-x-3">
                                     <img src={c.avatar} className="w-10 h-10 rounded-full bg-slate-100" />
                                     <div>
-                                        <div className="text-sm font-medium text-slate-700">{c.name}</div>
+                                        <div className="text-sm font-medium text-slate-700 flex items-center gap-1">
+                                            {c.name}
+                                            {c.role && <span className="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded capitalize">{c.role}</span>}
+                                        </div>
                                         {c.email && <div className="text-[10px] text-slate-400">{c.email}</div>}
                                     </div>
                                 </div>
@@ -223,10 +244,10 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                         ))}
                          <div className="border-t border-slate-50 pt-3 mt-2 text-center">
                             <button 
-                                onClick={() => setIsInviteModalOpen(true)}
+                                onClick={handleOpenInvite}
                                 className="text-xs text-indigo-600 font-medium w-full py-1 flex items-center justify-center gap-1"
                             >
-                                <Plus size={14} /> Invite New Member (Email/Google)
+                                <Plus size={14} /> Invite Family (Parents, Kids, Spouse)
                             </button>
                         </div>
                     </div>
@@ -282,14 +303,14 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
             </Modal>
             
             {/* Invite Member Modal */}
-            <Modal isOpen={isInviteModalOpen} onClose={() => setIsInviteModalOpen(false)} title="Invite Member">
+            <Modal isOpen={isInviteModalOpen} onClose={() => setIsInviteModalOpen(false)} title="Invite Family Member">
                 <div className="space-y-6">
                     <div className="text-center">
                         <div className="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3">
                             <Mail size={24} />
                         </div>
                         <p className="text-sm text-slate-600">
-                            Enter member's email. We'll send an invite link (supports Google login).
+                            Enter their email. They will get access to your properties and shared calendar.
                         </p>
                     </div>
 
@@ -302,6 +323,20 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                             className="w-full bg-slate-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-100"
                             placeholder="member@example.com"
                         />
+                    </div>
+
+                     <div>
+                        <label className="block text-xs font-medium text-slate-500 mb-1">Role</label>
+                        <select 
+                            value={inviteRole}
+                            onChange={(e) => setInviteRole(e.target.value as any)}
+                            className="w-full bg-slate-50 p-3 rounded-xl outline-none"
+                        >
+                            <option value="spouse">Spouse / Partner</option>
+                            <option value="parent">Parent</option>
+                            <option value="child">Child</option>
+                            <option value="other">Other</option>
+                        </select>
                     </div>
 
                     <button 
