@@ -62,7 +62,13 @@ export const analyzeBillImage = async (base64Image: string, settings: AppSetting
 
     } else {
         // Default Gemini Implementation
-        const apiKey = settings.aiApiKey || process.env.API_KEY;
+        // Support both settings override AND Vercel environment variable
+        const apiKey = settings.aiApiKey || (import.meta as any).env.VITE_GOOGLE_AI_KEY || '';
+        
+        if (!apiKey) {
+            console.warn("No API Key found for Gemini. Please set VITE_GOOGLE_AI_KEY or enter it in Settings.");
+        }
+
         const ai = new GoogleGenAI({ apiKey });
         const modelId = settings.aiModel || "gemini-2.5-flash";
 
@@ -166,7 +172,7 @@ export const parseAssistantCommand = async (input: string, imageBase64: string |
         return JSON.parse(cleanJsonString(json.choices[0].message.content));
 
     } else {
-        const apiKey = settings.aiApiKey || process.env.API_KEY;
+        const apiKey = settings.aiApiKey || (import.meta as any).env.VITE_GOOGLE_AI_KEY || '';
         const ai = new GoogleGenAI({ apiKey });
         const modelId = settings.aiModel || "gemini-2.5-flash";
 
