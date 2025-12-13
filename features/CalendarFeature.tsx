@@ -1,7 +1,6 @@
-
 import React, { useState } from 'react';
 import { Reminder, Contact } from '../types';
-import { ChevronLeft, ChevronRight, Clock, MapPin, CheckCircle2, Circle, Plus, BellRing, Repeat, Calendar as CalendarIcon, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, MapPin, CheckCircle2, Circle, Plus, BellRing, Repeat, Calendar as CalendarIcon, Users, Stethoscope, GraduationCap, Briefcase, Coffee, Star } from 'lucide-react';
 import Modal from '../components/Modal';
 
 interface CalendarFeatureProps {
@@ -100,7 +99,11 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
         const dayStr = i.toString().padStart(2, '0');
         const dateStr = `${currentYear}-${monthStr}-${dayStr}`;
         
-        const hasEvent = propertyReminders.some(r => r.date === dateStr);
+        const dayEvents = propertyReminders.filter(r => r.date === dateStr);
+        const hasEvent = dayEvents.length > 0;
+        const hasMedical = dayEvents.some(r => r.type === 'Medical');
+        const hasTutoring = dayEvents.some(r => r.type === 'Tutoring');
+        
         const isToday = i === todayDate.getDate() && currentMonth === todayDate.getMonth() && currentYear === todayDate.getFullYear();
         
         slots.push(
@@ -111,7 +114,12 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                     ${isToday ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-700 hover:bg-slate-100'}`}
             >
                 {i}
-                {hasEvent && !isToday && <span className="absolute bottom-1.5 w-1 h-1 bg-amber-400 rounded-full"></span>}
+                {hasEvent && !isToday && (
+                    <div className="flex gap-0.5 absolute bottom-1.5">
+                        <span className={`w-1 h-1 rounded-full ${hasMedical ? 'bg-red-400' : hasTutoring ? 'bg-blue-400' : 'bg-slate-300'}`}></span>
+                        {dayEvents.length > 1 && <span className="w-1 h-1 bg-slate-300 rounded-full"></span>}
+                    </div>
+                )}
                 {hasEvent && isToday && <span className="absolute bottom-1.5 w-1 h-1 bg-white rounded-full"></span>}
             </button>
         );
@@ -126,7 +134,18 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
   const currentMonthReminders = propertyReminders.filter(r => {
       const rDate = new Date(r.date);
       return rDate.getMonth() === currentMonth && rDate.getFullYear() === currentYear;
-  }).sort((a,b) => a.date.localeCompare(b.date));
+  }).sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+
+  // Helper for event styling
+  const getEventStyle = (type: string) => {
+      switch(type) {
+          case 'Medical': return { bg: 'bg-red-50', text: 'text-red-600', border: 'border-red-100', icon: <Stethoscope size={14} /> };
+          case 'Tutoring': return { bg: 'bg-blue-50', text: 'text-blue-600', border: 'border-blue-100', icon: <GraduationCap size={14} /> };
+          case 'Work': return { bg: 'bg-slate-100', text: 'text-slate-600', border: 'border-slate-200', icon: <Briefcase size={14} /> };
+          case 'Lifestyle': return { bg: 'bg-amber-50', text: 'text-amber-600', border: 'border-amber-100', icon: <Coffee size={14} /> };
+          default: return { bg: 'bg-slate-50', text: 'text-slate-500', border: 'border-slate-100', icon: <Star size={14} /> };
+      }
+  };
 
   return (
     <div className="p-4 pb-24 space-y-6 relative min-h-screen bg-slate-50">
@@ -166,48 +185,48 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                     <button onClick={() => setIsModalOpen(true)} className="mt-2 text-indigo-600 text-xs font-bold">Add One</button>
                 </div>
             ) : (
-                currentMonthReminders.map(reminder => (
-                    <div key={reminder.id} className={`group flex items-start bg-white p-4 rounded-2xl shadow-sm border border-slate-100 transition-all ${reminder.completed ? 'opacity-50' : ''}`}>
-                        <button onClick={() => onToggleReminder(reminder.id)} className="mt-1 mr-4 text-slate-300 hover:text-indigo-500 transition-colors">
-                            {reminder.completed ? <CheckCircle2 className="text-emerald-500" /> : <Circle />}
-                        </button>
-                        <div className="flex-1">
-                            <div className="flex justify-between">
-                                <h4 className={`font-semibold ${reminder.completed ? 'line-through text-slate-400' : 'text-slate-800'}`}>
-                                    {reminder.title}
-                                </h4>
-                                <div className="text-right">
-                                    <span className={`text-[10px] px-2 py-0.5 rounded-full block mb-1 w-fit ml-auto ${
-                                        reminder.type === 'medical' ? 'bg-red-50 text-red-500' : 
-                                        reminder.type === 'tutoring' ? 'bg-blue-50 text-blue-500' : 'bg-slate-100 text-slate-500'
-                                    }`}>
-                                        {reminder.type === 'medical' ? 'Medical' : reminder.type === 'tutoring' ? 'Tutoring' : reminder.type}
-                                    </span>
-                                    <span className="text-[10px] text-slate-400">{reminder.date.slice(5)}</span>
-                                </div>
-                            </div>
-                            <div className="flex items-center space-x-4 mt-1 text-xs text-slate-500">
-                                <div className="flex items-center space-x-1">
-                                    <Clock size={14} />
-                                    <span>{reminder.time}</span>
-                                </div>
-                                <div className="flex items-center space-x-1">
-                                    {/* Visual indicator that this is a shared event assigned to someone */}
-                                    <div className={`flex items-center space-x-1 px-1.5 py-0.5 rounded-md ${reminder.person === 'Everyone' ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100'}`}>
-                                        <Users size={12} />
-                                        <span>{reminder.person}</span>
+                currentMonthReminders.map(reminder => {
+                    const style = getEventStyle(reminder.type);
+                    return (
+                        <div key={reminder.id} className={`group flex items-start bg-white p-4 rounded-2xl shadow-sm border ${style.border} transition-all ${reminder.completed ? 'opacity-50' : ''}`}>
+                            <button onClick={() => onToggleReminder(reminder.id)} className="mt-1 mr-4 text-slate-300 hover:text-indigo-500 transition-colors">
+                                {reminder.completed ? <CheckCircle2 className="text-emerald-500" /> : <Circle />}
+                            </button>
+                            <div className="flex-1">
+                                <div className="flex justify-between">
+                                    <h4 className={`font-bold ${reminder.completed ? 'line-through text-slate-400' : 'text-slate-800'}`}>
+                                        {reminder.title}
+                                    </h4>
+                                    <div className="text-right">
+                                        <div className={`flex items-center space-x-1 px-2 py-0.5 rounded-full mb-1 w-fit ml-auto ${style.bg} ${style.text}`}>
+                                            {style.icon}
+                                            <span className="text-[10px] font-bold">{reminder.type}</span>
+                                        </div>
+                                        <span className="text-[10px] text-slate-400">{reminder.date.slice(5)}</span>
                                     </div>
                                 </div>
-                                {reminder.repeat && reminder.repeat !== 'none' && (
-                                    <div className="flex items-center space-x-1 text-indigo-500">
-                                        <Repeat size={14} />
-                                        <span className="capitalize">{reminder.repeat}</span>
+                                <div className="flex items-center space-x-4 mt-1 text-xs text-slate-500">
+                                    <div className="flex items-center space-x-1">
+                                        <Clock size={14} />
+                                        <span>{reminder.time}</span>
                                     </div>
-                                )}
+                                    <div className="flex items-center space-x-1">
+                                        <div className={`flex items-center space-x-1 px-1.5 py-0.5 rounded-md ${reminder.person === 'Everyone' ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100'}`}>
+                                            <Users size={12} />
+                                            <span>{reminder.person}</span>
+                                        </div>
+                                    </div>
+                                    {reminder.repeat && reminder.repeat !== 'none' && (
+                                        <div className="flex items-center space-x-1 text-indigo-500">
+                                            <Repeat size={14} />
+                                            <span className="capitalize">{reminder.repeat}</span>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         </div>
-                    </div>
-                ))
+                    );
+                })
             )}
         </div>
       </div>
@@ -230,9 +249,37 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                     value={newReminder.title} 
                     onChange={(e) => setNewReminder({...newReminder, title: e.target.value})}
                     className="w-full bg-slate-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-100"
-                    placeholder="e.g. Piano Lesson"
+                    placeholder="e.g. Doctor Appointment"
                 />
             </div>
+            
+            {/* Category Selector (Highlighted for Medical/Tutoring) */}
+            <div>
+                 <label className="block text-xs font-medium text-slate-500 mb-1">Category</label>
+                 <div className="flex flex-wrap gap-2 mb-2">
+                    {[
+                        { id: 'Medical', icon: <Stethoscope size={14} />, color: 'bg-red-100 text-red-600 border-red-200' },
+                        { id: 'Tutoring', icon: <GraduationCap size={14} />, color: 'bg-blue-100 text-blue-600 border-blue-200' },
+                        { id: 'Lifestyle', icon: <Coffee size={14} />, color: 'bg-amber-100 text-amber-600 border-amber-200' },
+                        { id: 'Work', icon: <Briefcase size={14} />, color: 'bg-slate-100 text-slate-600 border-slate-200' },
+                        { id: 'Other', icon: <Star size={14} />, color: 'bg-slate-50 text-slate-500 border-slate-200' }
+                    ].map(type => (
+                        <button 
+                            key={type.id}
+                            onClick={() => setNewReminder({...newReminder, type: type.id})}
+                            className={`flex items-center space-x-1 px-3 py-2 rounded-xl text-xs transition-all border ${
+                                newReminder.type === type.id 
+                                ? `ring-2 ring-offset-1 ring-slate-400 font-bold ${type.color}` 
+                                : 'bg-white border-slate-100 text-slate-500'
+                            }`}
+                        >
+                            {type.icon}
+                            <span>{type.id}</span>
+                        </button>
+                    ))}
+                 </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
                 <div>
                     <label className="block text-xs font-medium text-slate-500 mb-1">Date</label>
@@ -273,49 +320,26 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                     ))}
                 </div>
             </div>
-            
-            {/* Type Selector */}
-            <div>
-                 <label className="block text-xs font-medium text-slate-500 mb-1">Category</label>
-                 <div className="flex flex-wrap gap-2 mb-2">
-                    {['Medical', 'Tutoring', 'Lifestyle', 'Work', 'Other'].map(tag => (
-                        <button 
-                            key={tag}
-                            onClick={() => setNewReminder({...newReminder, type: tag})}
-                            className={`px-3 py-1.5 rounded-full text-xs transition-colors ${
-                                newReminder.type === tag 
-                                ? 'bg-indigo-600 text-white' 
-                                : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                            }`}
-                        >
-                            {tag}
-                        </button>
-                    ))}
-                 </div>
-            </div>
 
             {/* Member Selector */}
              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">Assign To (Shared Calendar)</label>
+                <label className="block text-xs font-medium text-slate-500 mb-1">Who is this for?</label>
                 <div className="relative">
                     <select 
                         value={newReminder.person} 
                         onChange={(e) => setNewReminder({...newReminder, person: e.target.value})}
                         className="w-full bg-slate-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-100 appearance-none"
                     >
-                        <option value="">Select Member...</option>
+                        <option value="">Select Family Member...</option>
                         {contacts.map(contact => (
-                            <option key={contact.id} value={contact.name}>{contact.name} ({contact.role || 'Member'})</option>
+                            <option key={contact.id} value={contact.name}>{contact.name}</option>
                         ))}
                          <option value="Everyone">Everyone</option>
                     </select>
                     <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                        <BellRing size={16} />
+                        <Users size={16} />
                     </div>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-1 pl-1">
-                    Selected member (and all subscribed family) will see this event.
-                </p>
             </div>
 
             <button 

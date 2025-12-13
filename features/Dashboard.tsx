@@ -1,6 +1,6 @@
 import React from 'react';
 import { Property, Reminder, Bill, ViewState, UserProfile, AppSettings } from '../types';
-import { MapPin, Bell, Zap, TrendingUp, User, PieChart } from 'lucide-react';
+import { MapPin, Bell, Zap, TrendingUp, User, PieChart, Stethoscope, GraduationCap, CheckCircle2 } from 'lucide-react';
 import PersonalAssistantWidget from '../components/PersonalAssistantWidget';
 
 interface DashboardProps {
@@ -40,6 +40,18 @@ const Dashboard: React.FC<DashboardProps> = ({
     .sort((a, b) => a.time.localeCompare(b.time));
     
   const unpaidBills = bills.filter(b => b.propertyId === currentPropertyId && !b.isPaid && b.category === 'family');
+
+  const getReminderIcon = (type: string) => {
+      if (type === 'Medical') return <Stethoscope size={16} className="text-red-500" />;
+      if (type === 'Tutoring') return <GraduationCap size={16} className="text-blue-500" />;
+      return <Bell size={16} className="text-slate-400" />;
+  };
+
+  const getReminderStyle = (type: string) => {
+      if (type === 'Medical') return 'border-l-4 border-red-400 bg-red-50/50';
+      if (type === 'Tutoring') return 'border-l-4 border-blue-400 bg-blue-50/50';
+      return 'border-l-4 border-amber-400 bg-white';
+  };
 
   return (
     <div className="space-y-6 pb-20 p-4 relative min-h-screen">
@@ -112,8 +124,12 @@ const Dashboard: React.FC<DashboardProps> = ({
         </div>
         <div className="space-y-3">
             {todaysReminders.length > 0 ? todaysReminders.map(reminder => (
-                <div key={reminder.id} className="flex items-center bg-white p-3 rounded-xl shadow-sm border-l-4 border-amber-400">
+                <div key={reminder.id} className={`flex items-center p-3 rounded-xl shadow-sm ${getReminderStyle(reminder.type)}`}>
                     <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                            {reminder.type === 'Medical' && <span className="text-[9px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-bold uppercase">Medical</span>}
+                            {reminder.type === 'Tutoring' && <span className="text-[9px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded font-bold uppercase">Tutoring</span>}
+                        </div>
                         <h4 className="font-semibold text-slate-800 text-sm">{reminder.title}</h4>
                         <div className="flex items-center text-xs text-slate-500 mt-1 space-x-2">
                             <span>{reminder.time}</span>
@@ -121,7 +137,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                             <span>{reminder.person}</span>
                         </div>
                     </div>
-                    <Bell size={18} className="text-slate-400" />
+                    {getReminderIcon(reminder.type)}
                 </div>
             )) : (
                 <div className="text-center py-8 text-slate-400 bg-white rounded-xl border border-dashed border-slate-200">
@@ -134,7 +150,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       {/* Family Hub Message Teaser */}
       <section onClick={() => onChangeView(ViewState.CHAT)} className="cursor-pointer">
         <h2 className="text-lg font-bold text-slate-800 mb-3">Family Message Board</h2>
-        <div className="bg-white p-4 rounded-2xl shadow-sm flex items-center space-x-4">
+        <div className="bg-white p-4 rounded-2xl shadow-sm flex items-center space-x-4 border border-slate-100">
             <div className="flex -space-x-2">
                 <img className="w-8 h-8 rounded-full border-2 border-white" src="https://picsum.photos/32/32?random=1" alt="Dad" />
                 <img className="w-8 h-8 rounded-full border-2 border-white" src="https://picsum.photos/32/32?random=2" alt="Mom" />

@@ -2,16 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body, #root {
-  height: 100%;
-  width: 100%;
-}
-
 body {
   font-family: 'Noto Sans SC', sans-serif;
   background-color: #f8fafc; /* Slate 50 */
   -webkit-tap-highlight-color: transparent;
-  overflow-x: hidden;
 }
 
 /* Hide scrollbar for clean UI */
