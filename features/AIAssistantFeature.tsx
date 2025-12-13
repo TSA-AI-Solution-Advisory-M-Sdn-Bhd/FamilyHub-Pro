@@ -1,18 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bill, SystemPrompts, Subscription, UserProfile, AppSettings } from '../types';
-import { Send, Bot, HeartHandshake, TrendingUp, User, Mic, Image as ImageIcon, X, Loader2 } from 'lucide-react';
+import { Bill, Subscription, UserProfile, AppSettings } from '../types';
+import { Send, Bot, HeartHandshake, TrendingUp, Mic, Image as ImageIcon, X, Loader2 } from 'lucide-react';
 import { GoogleGenAI } from "@google/genai";
+import { FINANCIAL_AGENT_PROMPT, COUNSELOR_AGENT_PROMPT } from '../constants';
 
 interface AIAssistantFeatureProps {
   bills: Bill[];
   subscriptions: Subscription[];
   profile: UserProfile;
-  systemPrompts: SystemPrompts;
-  initialMode?: 'family' | 'personal' | 'counselor';
+  initialMode?: 'financial' | 'counselor';
   settings: AppSettings;
 }
 
-type AIMode = 'family' | 'personal' | 'counselor';
+type AIMode = 'financial' | 'counselor';
 
 interface Message {
   id: string;
@@ -24,8 +24,7 @@ const AIAssistantFeature: React.FC<AIAssistantFeatureProps> = ({
     bills, 
     subscriptions,
     profile,
-    systemPrompts,
-    initialMode = 'family',
+    initialMode = 'financial',
     settings
 }) => {
   const [mode, setMode] = useState<AIMode>(initialMode);
@@ -45,9 +44,23 @@ const AIAssistantFeature: React.FC<AIAssistantFeatureProps> = ({
 
   useEffect(() => {
       let welcomeText = '';
-      if (mode === 'family') welcomeText = 'I am your Family Financial Planner. I have organized your family bills and subscriptions. How can I help you analyze them?';
-      else if (mode === 'personal') welcomeText = `Hello ${profile.name}, I am your Personal Financial Coach. Let's plan your personal income and expenses.`;
-      else welcomeText = 'I am your Family Counselor. Feel free to share any troubles or family matters with me.';
+      if (mode === 'financial') {
+        welcomeText = `Hello! I am your AI Financial Planner. I specialize in:
+
+1. Household & Personal Planning
+2. Investment & Debt Strategy
+3. Financial Product Analysis
+
+I have access to your bills, subscriptions, and profile data. How can I assist?`;
+      } else {
+        welcomeText = `Hello. I am your Counselor. I am here to help with:
+
+1. Emotional Support & Stress
+2. Relationship & Family Dynamics
+3. Workplace & Personal Boundaries
+
+Everything we discuss is private. What is on your mind?`;
+      }
 
       setMessages([
           { 
@@ -95,22 +108,24 @@ const AIAssistantFeature: React.FC<AIAssistantFeatureProps> = ({
 
   const getSystemInstruction = () => {
       let systemInstruction = '';
-      if (mode === 'family') {
-          systemInstruction = systemPrompts.financialFamily;
+      if (mode === 'financial') {
+          systemInstruction = FINANCIAL_AGENT_PROMPT;
+          
+          // Inject Family Data
           const familyBills = bills.filter(b => b.category === 'family');
           const familySubs = subscriptions.filter(s => s.category === 'family');
-          const summary = familyBills.map(b => `- ${b.dueDate}: ${b.type} (${b.amount}${settings.currency}) ${b.isPaid ? 'Paid' : 'Unpaid'}`).join('\n');
-          const subSummary = familySubs.map(s => `- Sub: ${s.serviceName} (${s.cost}${settings.currency}/${s.cycle})`).join('\n');
-          systemInstruction += `\n\n[Family Financial Data]\nFamily Bills:\n${summary}\nFamily Subscriptions:\n${subSummary}`;
-      } else if (mode === 'personal') {
-          systemInstruction = systemPrompts.financialPersonal;
+          const fSummary = familyBills.map(b => `- ${b.dueDate}: ${b.type} (${b.amount}${b.currency}) ${b.isPaid ? 'Paid' : 'Unpaid'}`).join('\n');
+          const fSubSummary = familySubs.map(s => `- Sub: ${s.serviceName} (${s.cost}${s.currency}/${s.cycle})`).join('\n');
+          
+          // Inject Personal Data
           const personalBills = bills.filter(b => b.category === 'personal');
           const personalSubs = subscriptions.filter(s => s.category === 'personal');
-          const summary = personalBills.map(b => `- ${b.dueDate}: ${b.type} (${b.amount}${settings.currency})`).join('\n');
-          const subSummary = personalSubs.map(s => `- Sub: ${s.serviceName} (${s.cost}${settings.currency}/${s.cycle})`).join('\n');
-          systemInstruction += `\n\n[Personal Financial Data]\nUser: ${profile.name}\nMonthly Income: ${profile.monthlyIncome}\nTarget: ${profile.monthlyExpenseTarget}\nPersonal Bills:\n${summary}\nPersonal Subscriptions:\n${subSummary}`;
+          const pSummary = personalBills.map(b => `- ${b.dueDate}: ${b.type} (${b.amount}${b.currency}) ${b.isPaid ? 'Paid' : 'Unpaid'}`).join('\n');
+          const pSubSummary = personalSubs.map(s => `- Sub: ${s.serviceName} (${s.cost}${s.currency}/${s.cycle})`).join('\n');
+
+          systemInstruction += `\n\n[Attached Financial Context]\nUser Profile: ${profile.name} (Income: ${profile.monthlyIncome}, Target Expense: ${profile.monthlyExpenseTarget})\n\n[Family Financial Data]\nBills:\n${fSummary}\nSubscriptions:\n${fSubSummary}\n\n[Personal Financial Data]\nBills:\n${pSummary}\nSubscriptions:\n${pSubSummary}`;
       } else {
-          systemInstruction = systemPrompts.counselor;
+          systemInstruction = COUNSELOR_AGENT_PROMPT;
       }
       return systemInstruction;
   };
@@ -222,18 +237,11 @@ const AIAssistantFeature: React.FC<AIAssistantFeatureProps> = ({
         </h2>
         <div className="flex bg-slate-100 p-1 rounded-xl">
             <button 
-                onClick={() => setMode('family')}
-                className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-[10px] font-bold transition-all ${mode === 'family' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}
+                onClick={() => setMode('financial')}
+                className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-[10px] font-bold transition-all ${mode === 'financial' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}
             >
                 <TrendingUp size={14} />
-                <span>Family</span>
-            </button>
-            <button 
-                onClick={() => setMode('personal')}
-                className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-[10px] font-bold transition-all ${mode === 'personal' ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-400'}`}
-            >
-                <User size={14} />
-                <span>Personal</span>
+                <span>Financial</span>
             </button>
             <button 
                 onClick={() => setMode('counselor')}
@@ -254,7 +262,7 @@ const AIAssistantFeature: React.FC<AIAssistantFeatureProps> = ({
                         <Bot size={18} />
                     </div>
                 )}
-                <div className={`max-w-[80%] p-3 rounded-2xl text-sm leading-relaxed ${
+                <div className={`max-w-[85%] p-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
                     msg.role === 'user' 
                     ? 'bg-slate-800 text-white rounded-tr-none' 
                     : 'bg-white text-slate-700 shadow-sm border border-slate-100 rounded-tl-none'

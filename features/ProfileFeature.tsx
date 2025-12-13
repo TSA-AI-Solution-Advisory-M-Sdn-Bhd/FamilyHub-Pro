@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { UserProfile, Bill, AppSettings, Reminder } from '../types';
 import { User, Wallet, Target, Bot, ChevronRight, TrendingUp, Globe, Crown, CheckCircle2 } from 'lucide-react';
@@ -9,7 +8,7 @@ import Modal from '../components/Modal';
 interface ProfileFeatureProps {
     profile: UserProfile;
     onUpdateProfile: (p: UserProfile) => void;
-    onAIRequest: (mode: 'personal') => void;
+    onAIRequest: () => void;
     bills: Bill[];
     settings: AppSettings;
     onAddBill: (bill: Bill) => void;
@@ -221,7 +220,7 @@ const ProfileFeature: React.FC<ProfileFeatureProps> = ({
 
             {/* AI Financial Planner Entry */}
             <div 
-                onClick={() => onAIRequest('personal')}
+                onClick={onAIRequest}
                 className="bg-gradient-to-r from-indigo-600 to-purple-600 p-1 rounded-3xl cursor-pointer shadow-lg shadow-indigo-200 active:scale-[0.98] transition-transform"
             >
                 <div className="bg-slate-900/10 backdrop-blur-sm p-5 rounded-[22px] flex items-center justify-between">

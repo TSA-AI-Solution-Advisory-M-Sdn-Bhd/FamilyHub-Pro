@@ -10,7 +10,7 @@ import ChatFeature from './features/ChatFeature';
 import AdminFeature from './features/AdminFeature';
 import AIAssistantFeature from './features/AIAssistantFeature';
 import ProfileFeature from './features/ProfileFeature';
-import { ViewState, Property, Reminder, InventoryItem, Bill, Subscription, Contact, SystemPrompts, UserProfile, AppSettings } from './types';
+import { ViewState, Property, Reminder, InventoryItem, Bill, Subscription, Contact, UserProfile, AppSettings } from './types';
 import { supabase, toCamelCase, toSnakeCase } from './services/supabaseClient';
 
 // --- Mock Data Initialization (Fallback) ---
@@ -37,12 +37,6 @@ const DEFAULT_PROFILE: UserProfile = {
 
 const DEFAULT_SETTINGS: AppSettings = {
   currency: 'CNY', language: 'en', aiProvider: 'gemini', aiApiKey: '', aiModel: 'gemini-2.5-flash'
-};
-
-const DEFAULT_PROMPTS: SystemPrompts = {
-  financialFamily: 'You are a professional family financial planner. Please analyze the family expense structure, bills, and subscriptions, and provide suggestions for optimizing family spending.',
-  financialPersonal: 'You are a personal financial coach. Please analyze spending habits based on personal income, bills, and subscriptions to help the user achieve savings goals.',
-  counselor: 'You are a warm family counselor. Please listen to the user\'s family troubles and provide empathetic, supportive responses to help maintain family harmony.'
 };
 
 // --- Storage & Sync Helper ---
@@ -182,7 +176,7 @@ const useStickyState = <T,>(key: string, defaultValue: T): [T, React.Dispatch<Re
 
 const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<ViewState>(ViewState.HOME);
-  const [aiContextMode, setAiContextMode] = useState<'family' | 'personal' | 'counselor'>('family');
+  const [aiContextMode, setAiContextMode] = useState<'financial' | 'counselor'>('financial');
   
   // -- State Management (Synced with Supabase) --
   const [properties, , addProperty, , deleteProperty] = useSyncedState<Property>('fh_properties', 'properties', MOCK_PROPERTIES);
@@ -197,7 +191,6 @@ const App: React.FC = () => {
   // -- Local Only Settings --
   const [currentPropertyId, setCurrentPropertyId] = useStickyState<string>('fh_currentPropertyId', '1');
   const [appSettings, setAppSettings] = useStickyState<AppSettings>('fh_settings', DEFAULT_SETTINGS);
-  const [systemPrompts, setSystemPrompts] = useStickyState<SystemPrompts>('fh_prompts', DEFAULT_PROMPTS);
 
   // --- Handlers ---
   const toggleReminder = (id: string) => {
@@ -232,7 +225,7 @@ const App: React.FC = () => {
       alert(`Invitation sent to ${email} as ${role}.`);
   };
 
-  const handleAIRequest = (mode: 'family' | 'personal' | 'counselor') => {
+  const handleAIRequest = (mode: 'financial' | 'counselor') => {
       setAiContextMode(mode);
       setCurrentView(ViewState.AI_ASSISTANT);
   };
@@ -285,7 +278,7 @@ const App: React.FC = () => {
             onAddSubscription={addSubscription}
             onPayBill={handlePayBill}
             onAddReminder={addReminder}
-            onAIRequest={handleAIRequest}
+            onAIRequest={() => handleAIRequest('financial')}
             settings={appSettings}
           />
         );
@@ -296,7 +289,7 @@ const App: React.FC = () => {
                 onAddSubscription={addSubscription}
                 onUpdateSubscription={updateSubscription}
                 onDeleteSubscription={deleteSubscription}
-                onAIRequest={handleAIRequest}
+                onAIRequest={() => handleAIRequest('financial')}
                 settings={appSettings}
             />
         );
@@ -305,7 +298,7 @@ const App: React.FC = () => {
               <ProfileFeature 
                 profile={userProfile}
                 onUpdateProfile={updateUserProfile}
-                onAIRequest={handleAIRequest}
+                onAIRequest={() => handleAIRequest('financial')}
                 bills={bills}
                 settings={appSettings}
                 onAddBill={addBill}
@@ -319,7 +312,6 @@ const App: React.FC = () => {
                 bills={bills}
                 subscriptions={subscriptions}
                 profile={userProfile}
-                systemPrompts={systemPrompts}
                 initialMode={aiContextMode}
                 settings={appSettings}
             />
@@ -333,13 +325,11 @@ const App: React.FC = () => {
             <AdminFeature 
                 properties={properties} 
                 contacts={contacts}
-                systemPrompts={systemPrompts}
                 appSettings={appSettings}
                 onAddProperty={addProperty}
                 onDeleteProperty={handleDeleteProperty}
                 onInviteMember={handleInviteMember}
                 onChangeView={setCurrentView}
-                onUpdateSystemPrompts={setSystemPrompts}
                 onUpdateSettings={setAppSettings}
                 userProfile={userProfile}
             />

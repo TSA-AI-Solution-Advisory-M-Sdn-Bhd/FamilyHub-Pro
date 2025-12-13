@@ -105,9 +105,3 @@ export interface Contact {
   online: boolean;
   role?: 'parent' | 'child' | 'spouse' | 'other';
 }
-
-export interface SystemPrompts {
-  financialFamily: string;
-  financialPersonal: string;
-  counselor: string;
-}

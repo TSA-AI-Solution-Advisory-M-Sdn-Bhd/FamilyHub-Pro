@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Bill, Property, Reminder, Subscription, AppSettings } from '../types';
-import { Camera, Loader2, AlertCircle, Plus, RefreshCw, Edit3, CalendarCheck, Image as ImageIcon, ChevronDown, ChevronUp, Bot, Coins } from 'lucide-react';
+import { Camera, Loader2, AlertCircle, Plus, Receipt, CalendarCheck, Image as ImageIcon, ChevronDown, ChevronUp, Bot } from 'lucide-react';
 import { analyzeBillImage } from '../services/geminiService';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import Modal from '../components/Modal';
@@ -15,7 +15,7 @@ interface BillsFeatureProps {
   onAddSubscription: (sub: Subscription) => void;
   onPayBill: (billId: string) => void;
   onAddReminder: (reminder: Reminder) => void;
-  onAIRequest: (mode: 'family') => void;
+  onAIRequest: () => void;
   settings: AppSettings;
 }
 
@@ -242,7 +242,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-bold text-slate-800">Bill Management</h2>
          <button 
-            onClick={() => onAIRequest('family')}
+            onClick={onAIRequest}
             className="flex items-center space-x-1 text-xs font-bold bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-full"
         >
             <Bot size={14} />

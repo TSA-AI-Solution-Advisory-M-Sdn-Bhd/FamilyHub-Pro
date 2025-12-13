@@ -1,45 +1,36 @@
-
 import React, { useState, useRef } from 'react';
-import { Property, Contact, ViewState, SystemPrompts, AppSettings, UserProfile } from '../types';
-import { Home, Trash2, Plus, Users, ChevronRight, Settings, MessageSquare, Mail, Loader2, Image as ImageIcon, Camera, Globe, Coins, Brain, Key, Crown } from 'lucide-react';
+import { Property, Contact, ViewState, AppSettings, UserProfile } from '../types';
+import { Home, Trash2, Plus, Users, ChevronRight, Settings, Mail, Loader2, Camera, Key, Globe, Coins, Brain, Crown } from 'lucide-react';
 import Modal from '../components/Modal';
 import { WORLD_CURRENCIES, WORLD_LANGUAGES } from '../constants';
 
 interface AdminFeatureProps {
     properties: Property[];
     contacts: Contact[];
-    systemPrompts: SystemPrompts;
     appSettings: AppSettings;
     userProfile: UserProfile;
     onAddProperty: (p: Property) => void;
     onDeleteProperty: (id: string) => void;
     onInviteMember: (email: string, role: Contact['role']) => void;
     onChangeView: (view: ViewState) => void;
-    onUpdateSystemPrompts: (prompts: SystemPrompts) => void;
     onUpdateSettings: (settings: AppSettings) => void;
 }
 
 const AdminFeature: React.FC<AdminFeatureProps> = ({ 
     properties, 
     contacts, 
-    systemPrompts,
     appSettings,
     userProfile,
     onAddProperty, 
     onDeleteProperty,
     onInviteMember,
     onChangeView,
-    onUpdateSystemPrompts,
     onUpdateSettings
 }) => {
     // Property Modal State
     const [isAddPropModalOpen, setIsAddPropModalOpen] = useState(false);
     const [newProp, setNewProp] = useState({ name: '', address: '', imageUrl: '' });
     const propertyFileRef = useRef<HTMLInputElement>(null);
-
-    // AI Config Modal State
-    const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
-    const [tempPrompts, setTempPrompts] = useState<SystemPrompts>(systemPrompts);
 
     // Invite Member Modal State
     const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -75,11 +66,6 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
         }
     };
 
-    const handleSavePrompts = () => {
-        onUpdateSystemPrompts(tempPrompts);
-        setIsPromptModalOpen(false);
-    };
-
     const handleSaveSettings = () => {
         onUpdateSettings(tempSettings);
         setIsSettingsModalOpen(false);
@@ -103,7 +89,6 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
 
     const handleOpenInvite = () => {
         if (!userProfile.isPro && contacts.length > 1) {
-            // Already has user + someone else (or just strictly enforce Pro for any invite)
             alert("Upgrade to Family Plan to invite Parents, Kids, and Spouse.");
             return;
         }
@@ -153,24 +138,6 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                     <div>
                         <h4 className="font-bold text-slate-800 text-sm">App Configuration</h4>
                         <p className="text-xs text-slate-400 mt-0.5">Currency, Language, AI Model</p>
-                    </div>
-                    <ChevronRight size={16} className="text-slate-300" />
-                </div>
-            </section>
-
-            {/* AI Config */}
-            <section className="mb-8">
-                <div className="flex items-center space-x-2 mb-4">
-                    <MessageSquare size={18} className="text-purple-600" />
-                    <h3 className="font-bold text-slate-800">AI Personalities</h3>
-                </div>
-                <div 
-                    onClick={() => { setTempPrompts(systemPrompts); setIsPromptModalOpen(true); }}
-                    className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex justify-between items-center cursor-pointer hover:bg-purple-50 transition-colors"
-                >
-                    <div>
-                        <h4 className="font-bold text-slate-800 text-sm">System Prompts</h4>
-                        <p className="text-xs text-slate-400 mt-0.5">Configure personas for Finance & Counseling</p>
                     </div>
                     <ChevronRight size={16} className="text-slate-300" />
                 </div>
@@ -464,42 +431,6 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                         Save Configuration
                     </button>
                  </div>
-            </Modal>
-
-            {/* Edit Prompts Modal */}
-            <Modal isOpen={isPromptModalOpen} onClose={() => setIsPromptModalOpen(false)} title="AI Personalities">
-                <div className="space-y-4 max-h-[70vh] overflow-y-auto">
-                    <div>
-                        <label className="block text-xs font-medium text-slate-500 mb-1">Financial Planner AI (Family)</label>
-                        <textarea 
-                            value={tempPrompts.financialFamily} 
-                            onChange={(e) => setTempPrompts({...tempPrompts, financialFamily: e.target.value})}
-                            className="w-full bg-slate-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-100 h-20 text-xs"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-medium text-slate-500 mb-1">Financial Advisor AI (Personal)</label>
-                        <textarea 
-                            value={tempPrompts.financialPersonal} 
-                            onChange={(e) => setTempPrompts({...tempPrompts, financialPersonal: e.target.value})}
-                            className="w-full bg-slate-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-100 h-20 text-xs"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-medium text-slate-500 mb-1">Counselor AI</label>
-                         <textarea 
-                            value={tempPrompts.counselor} 
-                            onChange={(e) => setTempPrompts({...tempPrompts, counselor: e.target.value})}
-                            className="w-full bg-slate-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-100 h-20 text-xs"
-                        />
-                    </div>
-                    <button 
-                        onClick={handleSavePrompts}
-                        className="w-full bg-indigo-600 text-white py-3.5 rounded-xl font-bold mt-2 shadow-lg shadow-indigo-200"
-                    >
-                        Save Personalities
-                    </button>
-                </div>
             </Modal>
         </div>
     );

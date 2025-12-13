@@ -9,7 +9,7 @@ interface SubscriptionsFeatureProps {
   onAddSubscription: (sub: Subscription) => void;
   onUpdateSubscription: (sub: Subscription) => void;
   onDeleteSubscription: (id: string) => void;
-  onAIRequest: (mode: 'family' | 'personal') => void;
+  onAIRequest: () => void;
   settings: AppSettings;
 }
 
@@ -102,7 +102,7 @@ const SubscriptionsFeature: React.FC<SubscriptionsFeatureProps> = ({
         <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-bold text-slate-800">Subscriptions</h2>
             <button 
-                onClick={() => onAIRequest(activeTab)}
+                onClick={onAIRequest}
                 className="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shadow-sm"
             >
                 <Bot size={20} />
