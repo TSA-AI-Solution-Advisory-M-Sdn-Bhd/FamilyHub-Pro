@@ -1,6 +1,6 @@
 import React from 'react';
 import { ViewState } from '../types';
-import { Home, Calendar, Package, Receipt, MessageCircle, Bot, CreditCard, PieChart, Settings } from 'lucide-react';
+import { Home, Calendar, Package, Receipt, MessageCircle, Bot, CreditCard, PieChart, Settings, Landmark, UsersRound } from 'lucide-react';
 import { viewToHash } from '../hooks/useHashView';
 import InstallApp from './InstallApp';
 
@@ -20,6 +20,8 @@ const PRIMARY_ITEMS = [
 // On phones these are reached from the Home screen
 const SECONDARY_ITEMS = [
   { view: ViewState.SUBSCRIPTIONS, icon: CreditCard, label: 'Subscriptions' },
+  { view: ViewState.MEETING, icon: UsersRound, label: 'Family Meeting' },
+  { view: ViewState.TAX, icon: Landmark, label: 'Income Tax' },
   { view: ViewState.PROFILE, icon: PieChart, label: 'My Profile' },
   { view: ViewState.ADMIN, icon: Settings, label: 'Admin' },
 ];

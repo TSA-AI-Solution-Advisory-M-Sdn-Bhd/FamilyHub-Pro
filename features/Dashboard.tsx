@@ -1,7 +1,8 @@
 import React from 'react';
 import { Property, Reminder, Bill, ViewState, UserProfile, AppSettings } from '../types';
-import { MapPin, Bell, Zap, TrendingUp, User, PieChart, Stethoscope, GraduationCap, CheckCircle2 } from 'lucide-react';
+import { MapPin, Bell, Zap, TrendingUp, User, PieChart, Stethoscope, GraduationCap, CheckCircle2, UsersRound, Landmark } from 'lucide-react';
 import PersonalAssistantWidget from '../components/PersonalAssistantWidget';
+import { meetingYear } from '../services/meeting/model';
 
 interface DashboardProps {
   properties: Property[];
@@ -118,6 +119,16 @@ const Dashboard: React.FC<DashboardProps> = ({
             </div>
             <h3 className="text-2xl font-bold text-slate-800">Subs</h3>
             <p className="text-xs text-slate-600">Manage All</p>
+        </button>
+        <button onClick={() => onChangeView(ViewState.MEETING)} className="text-left glass p-4 rounded-2xl cursor-pointer hover:bg-white/75 transition-colors">
+            <UsersRound className="text-indigo-600 mb-2" size={20} />
+            <h3 className="text-2xl font-bold text-slate-800">Meeting</h3>
+            <p className="text-xs text-slate-600">Look back on {meetingYear()}, plan {meetingYear() + 1}</p>
+        </button>
+        <button onClick={() => onChangeView(ViewState.TAX)} className="text-left glass p-4 rounded-2xl cursor-pointer hover:bg-white/75 transition-colors">
+            <Landmark className="text-indigo-600 mb-2" size={20} />
+            <h3 className="text-2xl font-bold text-slate-800">Tax</h3>
+            <p className="text-xs text-slate-600">Malaysian income tax return</p>
         </button>
       </div>
 

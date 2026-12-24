@@ -1,6 +1,13 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Connect, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import lhdnNews from './api/lhdn-news.js'
+
+// `npm run dev` and `npm run preview` answer /api/lhdn-news like Vercel does
+const lhdnNewsPlugin = (): Plugin => {
+  const use = ({ middlewares }: { middlewares: Connect.Server }) => { middlewares.use('/api/lhdn-news', lhdnNews) }
+  return { name: 'lhdn-news', configureServer: use, configurePreviewServer: use }
+}
 
 // `define: { 'process.env': process.env }` used to inline the ENTIRE build
 // environment into the public JS bundle — any server-side secret that happened
@@ -9,6 +16,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   plugins: [
     react(),
+    lhdnNewsPlugin(),
     VitePWA({
       // Ask before updating (components/PwaStatus.tsx): an automatic reload
       // could throw away a half-filled form.

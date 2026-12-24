@@ -1,14 +1,15 @@
 # FamilyHub Pro
 
 FamilyHub Pro keeps a household's calendar, bills, subscriptions and belongings in one place, for one
-home or several. It runs in the browser on phones and desktops, installs like an app, and keeps working
+home or several. It also guides a yearly family meeting and prepares a Malaysian income tax return. It runs in the browser on phones and desktops, installs like an app, and keeps working
 offline. It is free and open source, with no paid plans.
 
 ![Home page with today's reminders and unpaid bills](docs/screenshots/home.jpg)
 
 - **No account needed.** Data stays in your browser unless you connect your own database.
 - **Works offline.** After your first visit, every page opens without a connection.
-- **Optional AI.** Bring your own Gemini or OpenAI key to scan bills and ask questions.
+- **Optional AI.** Bring your own Gemini or OpenAI key to scan bills, fill in your tax form and ask
+  questions.
 
 [Features](#features) | [Quick start](#quick-start) | [Configuration](#configuration) |
 [Deploy](#deploy) | [Privacy](#privacy) | [Known limitations](#known-limitations)
@@ -50,6 +51,53 @@ bill or reminder for you. This needs an AI key.
 
 Track services such as Netflix or cloud storage, monthly or yearly. The total converts yearly plans to a
 monthly cost.
+
+### Family meeting
+
+Once a year, look back together and plan the next year. The page has four steps:
+
+1. **Prepare.** Set the date and add who is coming, including children and grandparents. Everyone answers
+   five short questions, such as their best moment and what should change. An agenda for one hour is
+   included.
+2. **Look back.** Read the answers together, and see the year in numbers from your bills, subscriptions
+   and calendar. Go through the goals you set last year, and carry over the ones you want to try again.
+3. **Plan.** Set goals with a person who leads each one and a first step. Plan the money, the dates to
+   keep free and what you agree on.
+4. **Follow up.** Add the plan to the calendar with one button, with check-ins in March, June and
+   September. Download the notes as a PDF with a line for everyone to sign.
+
+![Look back step with answers, a chart of the year's bills and totals by type](docs/screenshots/meeting.jpg)
+
+![Plan step with wishes for the next year and family goals](docs/screenshots/meeting-plan.jpg)
+
+- Personal bills are left out of the numbers.
+- The comparison with the year before uses only the months that have bills in both years.
+- With an AI key, the app can draft a summary of the year and suggest questions and goals.
+
+### Income tax (Malaysia)
+
+![Income tax page with the estimated refund and the form](docs/screenshots/tax.jpg)
+
+Prepares Form BE for residents without a business, for the years of assessment 2025 and 2026.
+
+- **The form fills itself where it can.** Paid internet bills count towards lifestyle relief, and the
+  income on your profile gives a first estimate. The limits, rebates and tax are worked out as you type.
+- **Receipts.** Record what you can claim during the year, and see how much of each limit is left.
+- **Assistant.** Send your EA form or a receipt, or ask a question in any language. It suggests changes to
+  the form, and nothing changes until you apply them. This needs an AI key.
+- **Submit.** Download a completed worksheet as a PDF or for Excel, with the same item numbers as Form BE.
+- **LHDN.** The latest LHDN announcements, deadlines, tax rates, changes for this year and next, and links
+  to the official pages.
+
+![LHDN tab with the latest announcements and deadlines](docs/screenshots/tax-lhdn.jpg)
+
+> [!IMPORTANT]
+> The app cannot send your return. LHDN accepts only online returns from individuals since year of
+> assessment 2023, so you enter the figures in e-BE on [MyTax](https://mytax.hasil.gov.my) yourself. The
+> result is an estimate, not tax advice.
+
+The rules were checked against LHDN and Ministry of Finance documents on 24 December 2026. LHDN had not yet
+published its relief list and form for 2026, so that year uses the 2025 list with the Budget 2026 changes.
 
 ### Inventory
 
@@ -185,14 +233,18 @@ create table profiles (
   id text primary key, name text, monthly_income numeric,
   monthly_expense_target numeric, language text
 );
+create table meeting_entries (
+  id text primary key, year integer not null, kind text not null, topic text, text text,
+  note text, person text, date text, time text, amount numeric, status text
+);
 
 -- The app has no sign-in, so it connects as "anon".
 grant select, insert, update, delete
-  on properties, reminders, inventory, bills, subscriptions, contacts, profiles to anon;
+  on properties, reminders, inventory, bills, subscriptions, contacts, profiles, meeting_entries to anon;
 
 -- Live updates between open devices.
 alter publication supabase_realtime
-  add table properties, reminders, inventory, bills, subscriptions, contacts;
+  add table properties, reminders, inventory, bills, subscriptions, contacts, meeting_entries;
 
 -- The first home. The app expects one with the id 1.
 insert into properties (id, name) values ('1', 'My home');
@@ -203,10 +255,32 @@ If row level security is turned on for these tables, the app cannot use them unt
 
 </details>
 
+<details>
+<summary>Already connected before the family meeting was added?</summary>
+
+Run this before you use the Family Meeting page. Until then, meetings stay on the device where you wrote
+them, and adding the table later replaces them with the empty table.
+
+```sql
+create table meeting_entries (
+  id text primary key, year integer not null, kind text not null, topic text, text text,
+  note text, person text, date text, time text, amount numeric, status text
+);
+grant select, insert, update, delete on meeting_entries to anon;
+alter publication supabase_realtime add table meeting_entries;
+```
+
+</details>
+
 ## Deploy
 
 Run `npm run build` and upload `dist/` to any static host. The site must use HTTPS and sit at the root of
 its domain, such as `https://family.example.com/`. No server or rewrite rules are needed.
+
+The LHDN news on the Income Tax page is the one part that needs a small server function, because LHDN's
+site does not let other sites read it from the browser. Vercel should pick up `api/lhdn-news.js` by itself;
+this has not been tested on a live deployment yet. On hosts without functions, the page links to LHDN's
+news instead.
 
 ## Privacy
 
@@ -214,8 +288,9 @@ There is no tracking and no FamilyHub server. The app does contact these service
 
 | Service | When | What it receives |
 | --- | --- | --- |
-| Google Gemini or OpenAI | When you use an AI feature | Your messages and photos. The Financial helper also sends your bills, subscriptions, name, income and target. |
-| Supabase | Only if you connect it | All data except settings and AI keys |
+| Google Gemini or OpenAI | When you use an AI feature | Your messages and photos. The Financial helper also sends your bills, subscriptions, name, income and target. The tax assistant sends the figures and receipts on your form, bills and subscriptions, but not your name or tax number. The family meeting sends answers, goals and totals, with the names of family members replaced. |
+| Supabase | Only if you connect it | All data except settings, AI keys and income tax |
+| Your own host | When you open the LHDN tab | A request for the latest news, which the server function fetches from hasil.gov.my |
 | ui-avatars.com | When family members are shown | The name shown on each avatar |
 | Google Fonts and Unsplash | When the app loads | A normal request for a font or the sample home photo |
 
@@ -227,6 +302,10 @@ the browser's site data deletes everything that is not synced.
 - Chat messages are not delivered or saved. The call, photo and microphone buttons there do nothing, and
   the message board on Home is a sample.
 - Inviting someone adds them to the list, but no email is sent.
+- Income tax covers residents without a business. Business income (Form B), non-residents (Form M), angel
+  investor and other incentives, income of earlier years and exempt foreign income are not included. Tax
+  data is not synced or backed up, so download the worksheet to keep a copy.
+- The family meeting counts bills in your default currency only, and says how many it left out.
 - Reminders do not send notifications. The repeat setting is shown as a label, and later dates are not
   added to the calendar.
 - The interface is in English only. The language setting switches voice input between Chinese and English.
@@ -244,9 +323,10 @@ Supabase, Gemini and OpenAI.
 ```text
 App.tsx       App shell, data and sync
 features/     One file per page
-components/   Navigation, dialogs, personal assistant, install and offline messages
+components/   Navigation, dialogs, personal assistant, and the parts of the tax and meeting pages
+api/          Server function for LHDN news
 hooks/        Page addresses, install prompt, online status
-services/     Storage, offline queue, Supabase, AI and image resizing
+services/     Storage, offline queue, Supabase, AI, PDF, and the tax and meeting logic
 public/       App icons
 ```
 
@@ -254,6 +334,12 @@ public/       App icons
 
 Issues and pull requests are welcome. Before opening a pull request, run `npm run typecheck` and
 `npm run build`. If your change affects offline use, check it with `npm run preview`.
+
+### Adding a tax year
+
+The tax rules are in `services/tax/rules.ts`, with their sources at the top. Add an entry to `TAX_YEARS` with
+the limits, rates and dates from LHDN's own pages. The form, calculation, downloads and assistant all read
+from it.
 
 ## License
 

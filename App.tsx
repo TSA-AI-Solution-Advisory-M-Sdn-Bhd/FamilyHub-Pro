@@ -7,7 +7,7 @@ import Dashboard from './features/Dashboard';
 import { useHashView } from './hooks/useHashView';
 import { flushOutbox, queueWrite } from './services/outbox';
 import { loadLocal, saveLocal } from './services/storage';
-import { ViewState, Property, Reminder, InventoryItem, Bill, Subscription, Contact, UserProfile, AppSettings } from './types';
+import { ViewState, Property, Reminder, InventoryItem, Bill, Subscription, Contact, UserProfile, AppSettings, TaxData, MeetingEntry } from './types';
 import { supabase, toCamelCase } from './services/supabaseClient';
 
 // Loaded on first visit; the service worker precaches them for offline use
@@ -19,6 +19,8 @@ const ChatFeature = lazy(() => import('./features/ChatFeature'));
 const AdminFeature = lazy(() => import('./features/AdminFeature'));
 const AIAssistantFeature = lazy(() => import('./features/AIAssistantFeature'));
 const ProfileFeature = lazy(() => import('./features/ProfileFeature'));
+const TaxFeature = lazy(() => import('./features/TaxFeature'));
+const MeetingFeature = lazy(() => import('./features/MeetingFeature'));
 
 // --- Mock Data Initialization (Fallback) ---
 const MOCK_PROPERTIES: Property[] = [
@@ -28,6 +30,7 @@ const MOCK_REMINDERS: Reminder[] = [];
 const MOCK_ITEMS: InventoryItem[] = [];
 const MOCK_BILLS: Bill[] = [];
 const MOCK_SUBS: Subscription[] = [];
+const MOCK_MEETING_ENTRIES: MeetingEntry[] = [];
 const MOCK_CONTACTS: Contact[] = [
     { id: '1', name: 'Family Group', avatar: 'https://ui-avatars.com/api/?name=Family&background=6366f1&color=fff', lastMessage: 'Welcome to FamilyHub!', online: true }
 ];
@@ -50,7 +53,7 @@ const useSyncedState = <T extends { id: string }>(
     key: string, 
     tableName: string, 
     defaultValue: T[]
-): [T[], React.Dispatch<React.SetStateAction<T[]>>, (item: T) => void, (item: T) => void, (id: string) => void] => {
+): [T[], React.Dispatch<React.SetStateAction<T[]>>, (item: T) => void, (item: T) => void, (id: string) => void, (item: T) => void] => {
   
   // 1. Initialize from LocalStorage
   const [data, setData] = useState<T[]>(() => loadLocal(key, defaultValue));
@@ -120,7 +123,13 @@ const useSyncedState = <T extends { id: string }>(
       queueWrite(tableName, 'delete', id);
   };
 
-  return [data, setData, add, update, remove];
+  /** Adds the item, or replaces the one with the same id */
+  const save = (item: T) => {
+      setData(prev => prev.some(i => i.id === item.id) ? prev.map(i => i.id === item.id ? item : i) : [item, ...prev]);
+      queueWrite(tableName, 'upsert', item.id, item);
+  };
+
+  return [data, setData, add, update, remove, save];
 };
 
 // Simplified hook for single object sync (Profile)
@@ -170,17 +179,21 @@ const App: React.FC = () => {
   
   // -- State Management (Synced with Supabase) --
   const [properties, , addProperty, , deleteProperty] = useSyncedState<Property>('fh_properties', 'properties', MOCK_PROPERTIES);
-  const [reminders, setReminders, addReminder, updateReminder, ] = useSyncedState<Reminder>('fh_reminders', 'reminders', MOCK_REMINDERS);
+  const [reminders, setReminders, addReminder, updateReminder, removeReminder, saveReminder] = useSyncedState<Reminder>('fh_reminders', 'reminders', MOCK_REMINDERS);
   const [bills, setBills, addBill, updateBill, ] = useSyncedState<Bill>('fh_bills', 'bills', MOCK_BILLS);
   const [subscriptions, setSubscriptions, addSubscription, updateSubscription, deleteSubscription] = useSyncedState<Subscription>('fh_subscriptions', 'subscriptions', MOCK_SUBS);
   const [inventory, setInventory, addItem, updateItem, deleteItem] = useSyncedState<InventoryItem>('fh_inventory', 'inventory', MOCK_ITEMS);
   const [contacts, setContacts, addContact, , ] = useSyncedState<Contact>('fh_contacts', 'contacts', MOCK_CONTACTS);
   
+  const [meetingEntries, , , , removeMeetingEntry, saveMeetingEntry] = useSyncedState<MeetingEntry>('fh_meetings', 'meeting_entries', MOCK_MEETING_ENTRIES);
+
   const [userProfile, updateUserProfile] = useSyncedObject<UserProfile>('fh_profile', 'profiles', DEFAULT_PROFILE);
 
   // -- Local Only Settings --
   const [currentPropertyId, setCurrentPropertyId] = useStickyState<string>('fh_currentPropertyId', '1');
   const [appSettings, setAppSettings] = useStickyState<AppSettings>('fh_settings', DEFAULT_SETTINGS);
+  // Income and tax numbers are private, and the database has no sign-in, so they never leave this device
+  const [taxData, setTaxData] = useStickyState<TaxData>('fh_tax', { name: '', tin: '', returns: {} });
 
   // --- Handlers ---
   const toggleReminder = (id: string) => {
@@ -322,6 +335,35 @@ const App: React.FC = () => {
                 onChangeView={setCurrentView}
                 onUpdateSettings={setAppSettings}
                 userProfile={userProfile}
+            />
+        );
+      case ViewState.TAX:
+        return (
+            <TaxFeature
+                data={taxData}
+                onChange={setTaxData}
+                bills={bills}
+                subscriptions={subscriptions}
+                profile={userProfile}
+                settings={appSettings}
+                onOpenSettings={() => setCurrentView(ViewState.ADMIN)}
+            />
+        );
+      case ViewState.MEETING:
+        return (
+            <MeetingFeature
+                entries={meetingEntries}
+                onSave={saveMeetingEntry}
+                onRemove={removeMeetingEntry}
+                bills={bills}
+                subscriptions={subscriptions}
+                reminders={reminders}
+                contacts={contacts}
+                profile={userProfile}
+                settings={appSettings}
+                currentPropertyId={currentPropertyId}
+                onSaveReminder={saveReminder}
+                onRemoveReminder={removeReminder}
             />
         );
       default:
