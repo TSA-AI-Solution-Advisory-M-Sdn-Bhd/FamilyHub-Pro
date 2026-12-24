@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -8,22 +9,35 @@ interface ModalProps {
   children: React.ReactNode;
 }
 
-const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
-  if (!isOpen) return null;
+// A native <dialog> always sits above the navigation, keeps keyboard focus
+// inside, and closes with Escape. It is rendered in <body> so that spacing
+// classes on the page (space-y-*) cannot shift it.
+const Dialog: React.FC<Omit<ModalProps, 'isOpen'>> = ({ onClose, title, children }) => {
+  const ref = useRef<HTMLDialogElement>(null);
 
-  return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-fadeIn">
-      <div className="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl relative animate-slideUp">
-        <div className="flex justify-between items-center mb-6">
-          <h3 className="text-xl font-bold text-slate-800">{title}</h3>
-          <button onClick={onClose} className="p-2 bg-slate-100 rounded-full text-slate-500 hover:bg-slate-200">
-            <X size={20} />
-          </button>
-        </div>
-        {children}
+  useEffect(() => {
+    if (!ref.current!.open) ref.current!.showModal();
+  }, []);
+
+  return createPortal(
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      aria-label={title}
+      className="font-sans m-auto mb-4 sm:mb-auto glass-chrome text-slate-900 w-[calc(100%-2rem)] max-w-sm sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl p-6 animate-slideUp backdrop:bg-slate-900/25"
+    >
+      <div className="flex justify-between items-center mb-6">
+        <h3 className="text-xl font-bold text-slate-800">{title}</h3>
+        <button onClick={onClose} aria-label="Close" className="p-2 glass-inset rounded-full text-slate-600 hover:bg-white/70">
+          <X size={20} />
+        </button>
       </div>
-    </div>
+      {children}
+    </dialog>,
+    document.body
   );
 };
+
+const Modal: React.FC<ModalProps> = ({ isOpen, ...props }) => (isOpen ? <Dialog {...props} /> : null);
 
 export default Modal;

@@ -98,59 +98,59 @@ const SubscriptionsFeature: React.FC<SubscriptionsFeatureProps> = ({
   const displayCurrency = settings.currency; // For the "Total" card, just using global setting symbol as placeholder
 
   return (
-    <div className="p-4 pb-24 animate-fadeIn">
+    <div className="p-4 pb-24 lg:p-8 max-w-6xl mx-auto">
         <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-bold text-slate-800">Subscriptions</h2>
             <button 
                 onClick={onAIRequest}
-                className="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shadow-sm"
+                aria-label="Ask AI about subscriptions"
+                className="w-10 h-10 rounded-full glass text-indigo-700 flex items-center justify-center"
             >
                 <Bot size={20} />
             </button>
         </div>
 
         {/* Tabs */}
-        <div className="bg-slate-200 p-1 rounded-xl flex mb-6">
+        <div className="glass-inset p-1 rounded-xl flex mb-6 sm:max-w-md">
             <button 
                 onClick={() => setActiveTab('family')}
-                className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'family' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'}`}
+                className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'family' ? 'glass-raised text-slate-800 ' : 'text-slate-600'}`}
             >
                 Family Subs
             </button>
             <button 
                 onClick={() => setActiveTab('personal')}
-                className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'personal' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'}`}
+                className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'personal' ? 'glass-raised text-slate-800 ' : 'text-slate-600'}`}
             >
                 Personal Subs
             </button>
         </div>
 
         {/* Total Card */}
-        <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-xl shadow-slate-200 mb-8 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500 rounded-full blur-[60px] opacity-40"></div>
-            <p className="text-slate-400 text-sm mb-1">{activeTab === 'family' ? 'Family' : 'Personal'} Est. Monthly</p>
-            <h3 className="text-4xl font-bold">{getCurrencyDisplay(displayCurrency)}{totalMonthly.toFixed(0)}<span className="text-lg font-normal text-slate-500">.00</span></h3>
-            <div className="mt-6 flex items-center space-x-2 text-xs bg-white/10 w-fit px-3 py-1.5 rounded-full backdrop-blur-md">
+        <div className="glass-tint p-6 rounded-3xl mb-8">
+            <p className="text-indigo-100 text-sm mb-1">{activeTab === 'family' ? 'Family' : 'Personal'} Est. Monthly</p>
+            <h3 className="text-4xl font-bold">{getCurrencyDisplay(displayCurrency)}{totalMonthly.toFixed(0)}<span className="text-lg font-normal text-indigo-200">.00</span></h3>
+            <div className="mt-6 flex items-center space-x-2 text-xs bg-white/20 w-fit px-3 py-1.5 rounded-full">
                 <CreditCard size={14} />
                 <span>{filteredSubs.length} Active Services</span>
             </div>
         </div>
 
         {/* List */}
-        <div className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filteredSubs.map(sub => (
                 <div 
                     key={sub.id} 
                     onClick={() => handleOpenEdit(sub)}
-                    className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-transform"
+                    className="glass p-4 rounded-2xl flex items-center justify-between cursor-pointer active:scale-[0.99] transition-transform"
                 >
                     <div className="flex items-center space-x-4">
-                        <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-xl font-bold text-slate-600">
+                        <div className="w-12 h-12 rounded-xl glass-inset flex items-center justify-center text-xl font-bold text-slate-700">
                             {sub.serviceName.slice(0, 1).toUpperCase()}
                         </div>
                         <div>
                             <h4 className="font-bold text-slate-800">{sub.serviceName}</h4>
-                            <div className="flex items-center text-xs text-slate-500 space-x-2 mt-1">
+                            <div className="flex items-center text-xs text-slate-600 space-x-2 mt-1">
                                 <CalendarDays size={12} />
                                 <span>Renewal: {sub.renewalDate}</span>
                             </div>
@@ -158,16 +158,16 @@ const SubscriptionsFeature: React.FC<SubscriptionsFeatureProps> = ({
                     </div>
                     <div className="text-right">
                         <p className="font-bold text-slate-800">{getCurrencyDisplay(sub.currency)}{sub.cost}</p>
-                        <p className="text-[10px] text-slate-400">/{sub.cycle === 'monthly' ? 'Mo' : 'Yr'}</p>
+                        <p className="text-[10px] text-slate-600">/{sub.cycle === 'monthly' ? 'Mo' : 'Yr'}</p>
                     </div>
                 </div>
             ))}
-            {filteredSubs.length === 0 && <div className="text-center text-slate-400 py-10">No {activeTab === 'family' ? 'Family' : 'Personal'} subscriptions found</div>}
+            {filteredSubs.length === 0 && <div className="col-span-full text-center text-slate-600 py-10 glass rounded-2xl">No {activeTab === 'family' ? 'Family' : 'Personal'} subscriptions found</div>}
         </div>
 
         <button 
             onClick={handleOpenAdd}
-            className="w-full mt-8 border-2 border-dashed border-slate-200 text-slate-400 py-4 rounded-2xl font-medium hover:bg-slate-50 transition-colors flex items-center justify-center space-x-2"
+            className="w-full mt-8 border-2 border-dashed border-white bg-white/30 text-slate-700 py-4 rounded-2xl font-medium hover:bg-white/60 transition-colors flex items-center justify-center space-x-2"
         >
             <Plus size={20} />
             <span>Add New Subscription</span>
@@ -177,31 +177,31 @@ const SubscriptionsFeature: React.FC<SubscriptionsFeatureProps> = ({
         <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? "Edit Subscription" : "Add Subscription"}>
             <div className="space-y-4">
                 <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">Service Name</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Service Name</label>
                     <input 
                         type="text" 
                         value={formData.serviceName} 
                         onChange={(e) => setFormData({...formData, serviceName: e.target.value})}
-                        className="w-full bg-slate-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-100"
+                        className="w-full glass-field p-3 rounded-xl"
                         placeholder="e.g. Netflix, Spotify..."
                     />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-xs font-medium text-slate-500 mb-1">Cost</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Cost</label>
                         <input 
                             type="number" 
                             value={formData.cost}
                             onChange={(e) => setFormData({...formData, cost: parseFloat(e.target.value)})}
-                            className="w-full bg-slate-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-100 font-bold"
+                            className="w-full glass-field p-3 rounded-xl font-bold"
                         />
                     </div>
                     <div>
-                         <label className="block text-xs font-medium text-slate-500 mb-1">Currency</label>
+                         <label className="block text-xs font-medium text-slate-600 mb-1">Currency</label>
                          <select 
                             value={formData.currency}
                             onChange={(e) => setFormData({...formData, currency: e.target.value})}
-                            className="w-full bg-slate-50 p-3 rounded-xl outline-none"
+                            className="w-full glass-field p-3 rounded-xl"
                          >
                             {WORLD_CURRENCIES.map(curr => (
                                 <option key={curr.code} value={curr.code}>{curr.code} - {curr.name}</option>
@@ -211,20 +211,20 @@ const SubscriptionsFeature: React.FC<SubscriptionsFeatureProps> = ({
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-xs font-medium text-slate-500 mb-1">Next Renewal</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Next Renewal</label>
                         <input 
                             type="date" 
                             value={formData.renewalDate} 
                             onChange={(e) => setFormData({...formData, renewalDate: e.target.value})}
-                            className="w-full bg-slate-50 p-3 rounded-xl outline-none focus:ring-2 focus:ring-indigo-100"
+                            className="w-full glass-field p-3 rounded-xl"
                         />
                     </div>
                     <div>
-                         <label className="block text-xs font-medium text-slate-500 mb-1">Cycle</label>
+                         <label className="block text-xs font-medium text-slate-600 mb-1">Cycle</label>
                          <select 
                             value={formData.cycle}
                             onChange={(e) => setFormData({...formData, cycle: e.target.value as any})}
-                            className="w-full bg-slate-50 p-3 rounded-xl outline-none"
+                            className="w-full glass-field p-3 rounded-xl"
                          >
                              <option value="monthly">Monthly</option>
                              <option value="yearly">Yearly</option>
@@ -232,17 +232,17 @@ const SubscriptionsFeature: React.FC<SubscriptionsFeatureProps> = ({
                     </div>
                 </div>
                 <div>
-                     <label className="block text-xs font-medium text-slate-500 mb-1">Category</label>
-                     <div className="flex bg-slate-100 p-1 rounded-xl">
+                     <label className="block text-xs font-medium text-slate-600 mb-1">Category</label>
+                     <div className="flex glass-inset p-1 rounded-xl">
                         <button 
                             onClick={() => setFormData({...formData, category: 'family'})}
-                            className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${formData.category === 'family' ? 'bg-white shadow-sm text-indigo-600' : 'text-slate-400'}`}
+                            className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${formData.category === 'family' ? 'glass-raised text-indigo-600' : 'text-slate-600'}`}
                         >
                             Family
                         </button>
                         <button 
                              onClick={() => setFormData({...formData, category: 'personal'})}
-                             className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${formData.category === 'personal' ? 'bg-white shadow-sm text-indigo-600' : 'text-slate-400'}`}
+                             className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${formData.category === 'personal' ? 'glass-raised text-indigo-600' : 'text-slate-600'}`}
                         >
                             Personal
                         </button>
@@ -261,7 +261,7 @@ const SubscriptionsFeature: React.FC<SubscriptionsFeatureProps> = ({
                     )}
                     <button 
                         onClick={handleSave}
-                        className="flex-[2] bg-indigo-600 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-indigo-200"
+                        className="flex-[2] bg-indigo-600 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-indigo-900/20"
                     >
                         Save
                     </button>

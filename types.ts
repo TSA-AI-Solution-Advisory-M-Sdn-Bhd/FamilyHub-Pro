@@ -75,17 +75,12 @@ export interface Subscription {
   icon: string;
 }
 
-export type SubscriptionPlan = 'free' | 'monthly' | 'yearly';
-
 export interface UserProfile {
   id: string;
   name: string;
   monthlyIncome: number;
   monthlyExpenseTarget: number;
   language: string;
-  subscriptionPlan: SubscriptionPlan;
-  subscriptionExpiry?: string;
-  isPro: boolean;
 }
 
 export interface ChatMessage {

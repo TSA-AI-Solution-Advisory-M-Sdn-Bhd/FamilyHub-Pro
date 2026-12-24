@@ -2,10 +2,17 @@
 export default {
   content: [
     "./index.html",
-    "./**/*.{js,ts,jsx,tsx}",
+    // List source folders explicitly: "./**/*" also scans node_modules, which
+    // made every page load and build crawl.
+    "./*.tsx",
+    "./{components,features,hooks,services}/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {
+      spacing: {
+        // Room for the floating bottom navigation on phones and tablets
+        nav: 'calc(6rem + env(safe-area-inset-bottom))',
+      },
       animation: {
         fadeIn: 'fadeIn 0.3s ease-out',
         slideUp: 'slideUp 0.3s ease-out',

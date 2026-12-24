@@ -1,4 +1,3 @@
-import { GoogleGenAI, Type } from "@google/genai";
 import { Bill, AppSettings } from "../types";
 
 // Helper to clean JSON string
@@ -69,6 +68,7 @@ export const analyzeBillImage = async (base64Image: string, settings: AppSetting
             console.warn("No API Key found for Gemini. Please set VITE_GOOGLE_AI_KEY or enter it in Settings.");
         }
 
+        const { GoogleGenAI, Type } = await import('@google/genai');
         const ai = new GoogleGenAI({ apiKey });
         const modelId = settings.aiModel || "gemini-2.5-flash";
 
@@ -173,6 +173,7 @@ export const parseAssistantCommand = async (input: string, imageBase64: string |
 
     } else {
         const apiKey = settings.aiApiKey || (import.meta as any).env.VITE_GOOGLE_AI_KEY || '';
+        const { GoogleGenAI } = await import('@google/genai');
         const ai = new GoogleGenAI({ apiKey });
         const modelId = settings.aiModel || "gemini-2.5-flash";
 

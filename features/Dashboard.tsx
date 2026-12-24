@@ -44,19 +44,19 @@ const Dashboard: React.FC<DashboardProps> = ({
   const getReminderIcon = (type: string) => {
       if (type === 'Medical') return <Stethoscope size={16} className="text-red-500" />;
       if (type === 'Tutoring') return <GraduationCap size={16} className="text-blue-500" />;
-      return <Bell size={16} className="text-slate-400" />;
+      return <Bell size={16} className="text-slate-600" />;
   };
 
   const getReminderStyle = (type: string) => {
-      if (type === 'Medical') return 'border-l-4 border-red-400 bg-red-50/50';
-      if (type === 'Tutoring') return 'border-l-4 border-blue-400 bg-blue-50/50';
-      return 'border-l-4 border-amber-400 bg-white';
+      if (type === 'Medical') return 'glass border-l-4 border-l-red-400';
+      if (type === 'Tutoring') return 'glass border-l-4 border-l-blue-400';
+      return 'glass border-l-4 border-l-amber-400';
   };
 
   return (
-    <div className="space-y-6 pb-20 p-4 relative min-h-screen">
+    <div className="p-4 pb-24 lg:p-8 space-y-6 max-w-6xl mx-auto">
       {/* Property Selector Header */}
-      <header className="flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+      <header className="flex justify-between items-center glass p-4 rounded-2xl">
         <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-xl overflow-hidden bg-indigo-100 flex-shrink-0">
                 {currentProperty?.imageUrl ? (
@@ -68,11 +68,11 @@ const Dashboard: React.FC<DashboardProps> = ({
                 )}
             </div>
             <div>
-                <p className="text-xs text-slate-500 font-medium">Property</p>
+                <p className="text-xs text-slate-600 font-medium">Property</p>
                 <select 
                     value={currentPropertyId}
                     onChange={(e) => onPropertyChange(e.target.value)}
-                    className="text-sm font-bold text-slate-800 bg-transparent outline-none cursor-pointer max-w-[150px] truncate"
+                    className="text-sm font-bold text-slate-800 bg-transparent outline-none cursor-pointer max-w-[150px] sm:max-w-xs truncate"
                 >
                     {properties.map(p => (
                         <option key={p.id} value={p.id}>{p.name}</option>
@@ -82,56 +82,61 @@ const Dashboard: React.FC<DashboardProps> = ({
         </div>
         
         <div className="flex space-x-3">
-             <div 
+             <button 
                 onClick={() => onChangeView(ViewState.PROFILE)}
+                aria-label="My profile"
                 className="w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center cursor-pointer hover:bg-emerald-200 transition-colors"
             >
                 <PieChart size={16} className="text-emerald-600" />
-            </div>
-            <div 
+            </button>
+            <button 
                 onClick={() => onChangeView(ViewState.ADMIN)}
-                className="w-8 h-8 bg-slate-200 rounded-full flex items-center justify-center cursor-pointer hover:bg-indigo-100 transition-colors"
+                aria-label="Admin"
+                className="w-8 h-8 glass-inset rounded-full flex items-center justify-center cursor-pointer hover:bg-indigo-100 transition-colors"
             >
-                <User size={16} className="text-slate-500 hover:text-indigo-600" />
-            </div>
+                <User size={16} className="text-slate-600 hover:text-indigo-600" />
+            </button>
         </div>
       </header>
 
+      <div className="space-y-6 lg:space-y-0 lg:grid lg:grid-cols-3 lg:gap-8">
+      <div className="space-y-6 lg:col-span-2">
+
       {/* Quick Actions / Stats */}
       <div className="grid grid-cols-2 gap-4">
-        <div onClick={() => onChangeView(ViewState.BILLS)} className="bg-gradient-to-br from-indigo-500 to-indigo-600 p-4 rounded-2xl text-white shadow-lg shadow-indigo-200 cursor-pointer hover:scale-[1.02] transition-transform">
+        <button onClick={() => onChangeView(ViewState.BILLS)} className="text-left glass-tint p-4 rounded-2xl cursor-pointer hover:scale-[1.02] transition-transform">
             <div className="flex justify-between items-start mb-2">
                 <Zap className="opacity-80" size={20} />
                 <span className="text-xs bg-white/20 px-2 py-0.5 rounded-full">Pending</span>
             </div>
             <h3 className="text-2xl font-bold">{unpaidBills.length}</h3>
             <p className="text-xs opacity-90">Unpaid Family Bills</p>
-        </div>
-        <div onClick={() => onChangeView(ViewState.SUBSCRIPTIONS)} className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 cursor-pointer hover:border-indigo-200 transition-colors">
+        </button>
+        <button onClick={() => onChangeView(ViewState.SUBSCRIPTIONS)} className="text-left glass p-4 rounded-2xl cursor-pointer hover:bg-white/75 transition-colors">
             <div className="flex justify-between items-start mb-2">
                 <TrendingUp className="text-emerald-500" size={20} />
             </div>
             <h3 className="text-2xl font-bold text-slate-800">Subs</h3>
-            <p className="text-xs text-slate-500">Manage All</p>
-        </div>
+            <p className="text-xs text-slate-600">Manage All</p>
+        </button>
       </div>
 
       {/* Today's Schedule */}
       <section>
         <div className="flex justify-between items-center mb-3">
             <h2 className="text-lg font-bold text-slate-800">Today's Reminders</h2>
-            <button onClick={() => onChangeView(ViewState.CALENDAR)} className="text-xs text-indigo-600 font-medium">View All</button>
+            <button onClick={() => onChangeView(ViewState.CALENDAR)} className="text-xs text-indigo-700 font-medium">View All</button>
         </div>
         <div className="space-y-3">
             {todaysReminders.length > 0 ? todaysReminders.map(reminder => (
-                <div key={reminder.id} className={`flex items-center p-3 rounded-xl shadow-sm ${getReminderStyle(reminder.type)}`}>
+                <div key={reminder.id} className={`flex items-center p-3 rounded-2xl ${getReminderStyle(reminder.type)}`}>
                     <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
                             {reminder.type === 'Medical' && <span className="text-[9px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-bold uppercase">Medical</span>}
                             {reminder.type === 'Tutoring' && <span className="text-[9px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded font-bold uppercase">Tutoring</span>}
                         </div>
                         <h4 className="font-semibold text-slate-800 text-sm">{reminder.title}</h4>
-                        <div className="flex items-center text-xs text-slate-500 mt-1 space-x-2">
+                        <div className="flex items-center text-xs text-slate-600 mt-1 space-x-2">
                             <span>{reminder.time}</span>
                             <span className="w-1 h-1 bg-slate-300 rounded-full"></span>
                             <span>{reminder.person}</span>
@@ -140,26 +145,28 @@ const Dashboard: React.FC<DashboardProps> = ({
                     {getReminderIcon(reminder.type)}
                 </div>
             )) : (
-                <div className="text-center py-8 text-slate-400 bg-white rounded-xl border border-dashed border-slate-200">
+                <div className="text-center py-8 text-slate-600 glass rounded-2xl">
                     <p className="text-sm">No reminders today</p>
                 </div>
             )}
         </div>
       </section>
+      </div>
 
       {/* Family Hub Message Teaser */}
       <section onClick={() => onChangeView(ViewState.CHAT)} className="cursor-pointer">
         <h2 className="text-lg font-bold text-slate-800 mb-3">Family Message Board</h2>
-        <div className="bg-white p-4 rounded-2xl shadow-sm flex items-center space-x-4 border border-slate-100">
+        <div className="glass p-4 rounded-2xl flex items-center space-x-4">
             <div className="flex -space-x-2">
-                <img className="w-8 h-8 rounded-full border-2 border-white" src="https://picsum.photos/32/32?random=1" alt="Dad" />
-                <img className="w-8 h-8 rounded-full border-2 border-white" src="https://picsum.photos/32/32?random=2" alt="Mom" />
+                <img className="w-8 h-8 rounded-full border-2 border-white" src="https://ui-avatars.com/api/?name=Dad&background=6366f1&color=fff" alt="Dad" />
+                <img className="w-8 h-8 rounded-full border-2 border-white" src="https://ui-avatars.com/api/?name=Mom&background=ec4899&color=fff" alt="Mom" />
             </div>
-            <div className="flex-1 bg-slate-50 p-2 rounded-lg text-xs text-slate-600 truncate">
+            <div className="flex-1 min-w-0 glass-inset p-2 rounded-lg text-xs text-slate-700 truncate">
                 Mom: Remember to check the house keys today...
             </div>
         </div>
       </section>
+      </div>
 
       {/* Personal Assistant Widget */}
       <PersonalAssistantWidget 

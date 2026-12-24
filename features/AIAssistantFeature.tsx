@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Bill, Subscription, UserProfile, AppSettings } from '../types';
 import { Send, Bot, HeartHandshake, TrendingUp, Mic, Image as ImageIcon, X, Loader2 } from 'lucide-react';
-import { GoogleGenAI } from "@google/genai";
+import { readImage } from '../services/image';
 import { FINANCIAL_AGENT_PROMPT, COUNSELOR_AGENT_PROMPT } from '../constants';
 
 interface AIAssistantFeatureProps {
@@ -73,12 +73,9 @@ Everything we discuss is private. What is on your mind?`;
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // Allow picking the same file again
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setSelectedImage(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      readImage(file).then(setSelectedImage, () => alert("This image format is not supported by your browser."));
     }
   };
 
@@ -183,7 +180,8 @@ Everything we discuss is private. What is on your mind?`;
 
         } else {
             // Gemini Provider Logic
-            const apiKey = settings.aiApiKey || process.env.API_KEY;
+            const apiKey = settings.aiApiKey || import.meta.env.VITE_GOOGLE_AI_KEY;
+            const { GoogleGenAI } = await import('@google/genai');
             const ai = new GoogleGenAI({ apiKey });
             
             const userContentParts: any[] = [];
@@ -228,24 +226,24 @@ Everything we discuss is private. What is on your mind?`;
   };
 
   return (
-    <div className="flex flex-col h-screen bg-slate-50 pb-safe">
+    <div className="flex flex-col h-full gap-4 p-4 pb-nav lg:p-8 max-w-4xl mx-auto">
       {/* Header & Mode Switcher */}
-      <div className="bg-white px-4 py-3 shadow-sm z-10 border-b border-slate-100">
+      <div className="glass rounded-3xl p-4">
         <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
             <Bot className="text-indigo-600" />
             AI Smart Assistant
         </h2>
-        <div className="flex bg-slate-100 p-1 rounded-xl">
+        <div className="flex glass-inset p-1 rounded-xl">
             <button 
                 onClick={() => setMode('financial')}
-                className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-[10px] font-bold transition-all ${mode === 'financial' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}
+                className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-xs font-bold transition-all ${mode === 'financial' ? 'glass-raised text-indigo-600' : 'text-slate-600'}`}
             >
                 <TrendingUp size={14} />
                 <span>Financial</span>
             </button>
             <button 
                 onClick={() => setMode('counselor')}
-                className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-[10px] font-bold transition-all ${mode === 'counselor' ? 'bg-white text-pink-600 shadow-sm' : 'text-slate-400'}`}
+                className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-xs font-bold transition-all ${mode === 'counselor' ? 'glass-raised text-pink-700' : 'text-slate-600'}`}
             >
                 <HeartHandshake size={14} />
                 <span>Counselor</span>
@@ -254,7 +252,7 @@ Everything we discuss is private. What is on your mind?`;
       </div>
 
       {/* Chat Area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4" style={{ paddingBottom: '160px' }}>
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4">
         {messages.map((msg, idx) => (
             <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 {msg.role === 'model' && (
@@ -264,8 +262,8 @@ Everything we discuss is private. What is on your mind?`;
                 )}
                 <div className={`max-w-[85%] p-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
                     msg.role === 'user' 
-                    ? 'bg-slate-800 text-white rounded-tr-none' 
-                    : 'bg-white text-slate-700 shadow-sm border border-slate-100 rounded-tl-none'
+                    ? 'bg-indigo-600 text-white rounded-tr-none' 
+                    : 'glass text-slate-800 rounded-tl-none'
                 }`}>
                     {msg.text}
                 </div>
@@ -273,10 +271,10 @@ Everything we discuss is private. What is on your mind?`;
         ))}
         {isLoading && (
             <div className="flex justify-start">
-                 <div className={`w-8 h-8 rounded-full flex items-center justify-center mr-2 bg-slate-100`}>
-                    <Bot size={18} className="text-slate-400" />
+                 <div className={`w-8 h-8 rounded-full flex items-center justify-center mr-2 glass-inset`}>
+                    <Bot size={18} className="text-slate-600" />
                 </div>
-                <div className="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 flex space-x-1 items-center h-10">
+                <div className="glass p-3 rounded-2xl rounded-tl-none flex space-x-1 items-center h-10">
                     <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce"></div>
                     <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce delay-75"></div>
                     <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce delay-150"></div>
@@ -287,11 +285,11 @@ Everything we discuss is private. What is on your mind?`;
       </div>
 
       {/* Input Area */}
-      <div className="bg-white p-3 border-t border-slate-100 fixed bottom-16 left-0 right-0 max-w-lg mx-auto z-20">
+      <div className="glass rounded-3xl p-2">
             {/* Image Preview */}
             {selectedImage && (
                 <div className="mb-2 relative inline-block animate-fadeIn">
-                    <img src={selectedImage} alt="Preview" className="h-16 w-16 object-cover rounded-lg border border-slate-200" />
+                    <img src={selectedImage} alt="Preview" className="h-16 w-16 object-cover rounded-lg border border-slate-400/40" />
                     <button 
                         onClick={() => setSelectedImage(null)}
                         className="absolute -top-2 -right-2 bg-slate-800 text-white rounded-full p-0.5 shadow-md"
@@ -302,8 +300,8 @@ Everything we discuss is private. What is on your mind?`;
             )}
 
             <div className="flex items-end space-x-2">
-                 <div className="flex-1 bg-slate-50 rounded-2xl px-4 py-2 flex items-center gap-2 border border-transparent focus-within:border-indigo-100 transition-all">
-                     <button onClick={() => fileInputRef.current?.click()} className="text-slate-400 hover:text-indigo-600 transition-colors">
+                 <div className="flex-1 min-w-0 px-3 flex items-center gap-2">
+                     <button aria-label="Attach image" onClick={() => fileInputRef.current?.click()} className="text-slate-600 hover:text-indigo-600 transition-colors">
                         <ImageIcon size={20} />
                      </button>
                      <input 
@@ -331,7 +329,8 @@ Everything we discuss is private. What is on your mind?`;
 
                      <button 
                         onClick={toggleListening} 
-                        className={`${isListening ? 'text-red-500 animate-pulse' : 'text-slate-400 hover:text-indigo-600'} transition-colors`}
+                        aria-label="Voice input"
+                        className={`${isListening ? 'text-red-500 animate-pulse' : 'text-slate-600 hover:text-indigo-600'} transition-colors`}
                      >
                         <Mic size={20} />
                      </button>
@@ -339,8 +338,9 @@ Everything we discuss is private. What is on your mind?`;
 
                  <button 
                     onClick={handleSend}
+                    aria-label="Send"
                     disabled={(!inputText.trim() && !selectedImage) || isLoading}
-                    className={`p-3 rounded-full text-white transition-all shadow-md flex-shrink-0 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed`}
+                    className={`p-3 rounded-full text-white transition-all shadow-md flex-shrink-0 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                     {isLoading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                 </button>

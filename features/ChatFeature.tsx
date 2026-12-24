@@ -39,24 +39,23 @@ const ChatFeature: React.FC<ChatFeatureProps> = ({ contacts, currentUser }) => {
         setInputText('');
     };
 
-    // Chat List View
-    if (!selectedContactId) {
-        return (
-            <div className="p-4 pb-24">
+    // Phones show the list or the conversation; desktop shows both side by side
+    const contactList = (
+            <div className={`${activeContact ? 'hidden lg:block' : 'block'} w-full lg:w-80 shrink-0 p-4 glass rounded-3xl overflow-y-auto`}>
                 <div className="flex justify-between items-center mb-6">
                     <h2 className="text-xl font-bold text-slate-800">Family Contacts</h2>
-                    <div className="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center">
-                        <MoreVertical size={18} className="text-slate-500" />
+                    <div className="w-8 h-8 glass-inset rounded-full flex items-center justify-center">
+                        <MoreVertical size={18} className="text-slate-600" />
                     </div>
                 </div>
                 
                 {/* Status Stories (Quick Call) */}
                 <div className="flex space-x-4 overflow-x-auto no-scrollbar mb-8 py-2">
                      <div className="flex flex-col items-center space-y-1">
-                        <div className="w-14 h-14 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-400">
+                        <div className="w-14 h-14 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-600">
                             <PlusIcon />
                         </div>
-                        <span className="text-xs text-slate-500">Add</span>
+                        <span className="text-xs text-slate-600">Add</span>
                     </div>
                     {contacts.map(contact => (
                         <div key={contact.id} className="flex flex-col items-center space-y-1 cursor-pointer">
@@ -70,35 +69,45 @@ const ChatFeature: React.FC<ChatFeatureProps> = ({ contacts, currentUser }) => {
 
                 <div className="space-y-1">
                     {contacts.map(contact => (
-                        <div key={contact.id} onClick={() => setSelectedContactId(contact.id)} className="flex items-center space-x-4 p-3 hover:bg-white rounded-2xl transition-colors cursor-pointer">
-                            <img src={contact.avatar} alt={contact.name} className="w-12 h-12 rounded-full object-cover bg-slate-200" />
-                            <div className="flex-1 border-b border-slate-100 pb-3">
+                        <button key={contact.id} onClick={() => setSelectedContactId(contact.id)} className={`w-full text-left flex items-center space-x-4 p-3 hover:bg-white/60 rounded-2xl transition-colors ${contact.id === selectedContactId ? 'lg:bg-white/70' : ''}`}>
+                            <img src={contact.avatar} alt={contact.name} className="w-12 h-12 rounded-full object-cover glass-inset" />
+                            <div className="flex-1 min-w-0">
                                 <div className="flex justify-between items-center">
                                     <h4 className="font-bold text-slate-800">{contact.name}</h4>
-                                    <span className="text-xs text-slate-400">10:30</span>
+                                    <span className="text-xs text-slate-600">10:30</span>
                                 </div>
-                                <p className="text-sm text-slate-500 truncate mt-1">{contact.lastMessage}</p>
+                                <p className="text-sm text-slate-600 truncate mt-1">{contact.lastMessage}</p>
                             </div>
-                        </div>
+                        </button>
                     ))}
                 </div>
+            </div>
+    );
+
+    if (!activeContact) {
+        return (
+            <div className="flex h-full gap-4 p-4 pb-nav lg:p-8 max-w-6xl mx-auto">
+                {contactList}
+                <p className="hidden lg:flex flex-1 items-center justify-center text-sm text-slate-600 glass rounded-3xl">Select a contact to start chatting</p>
             </div>
         );
     }
 
     // Active Chat View
     return (
-        <div className="flex flex-col h-screen bg-slate-50 pb-safe">
+      <div className="flex h-full gap-4 p-4 pb-nav lg:p-8 max-w-6xl mx-auto">
+        {contactList}
+        <div className="flex-1 min-w-0 flex flex-col glass rounded-3xl overflow-hidden">
             {/* Header */}
-            <div className="bg-white px-4 py-3 flex justify-between items-center shadow-sm z-10">
-                <div className="flex items-center space-x-3">
-                    <button onClick={() => setSelectedContactId(null)} className="text-slate-500">
+            <div className="px-4 py-3 flex justify-between items-center border-b border-slate-900/10">
+                <div className="flex items-center gap-3">
+                    <button aria-label="Back to contacts" onClick={() => setSelectedContactId(null)} className="lg:hidden text-slate-600">
                         <ChevronLeftIcon />
                     </button>
-                    <img src={activeContact?.avatar} className="w-10 h-10 rounded-full" alt="avatar" />
+                    <img src={activeContact.avatar} className="w-10 h-10 rounded-full" alt="avatar" />
                     <div>
-                        <h4 className="font-bold text-slate-800 text-sm">{activeContact?.name}</h4>
-                        <p className="text-[10px] text-green-500 font-medium">Online</p>
+                        <h4 className="font-bold text-slate-800 text-sm">{activeContact.name}</h4>
+                        <p className="text-[10px] text-green-700 font-medium">Online</p>
                     </div>
                 </div>
                 <div className="flex space-x-4 text-indigo-600">
@@ -108,10 +117,10 @@ const ChatFeature: React.FC<ChatFeatureProps> = ({ contacts, currentUser }) => {
             </div>
 
             {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4" style={{ paddingBottom: '80px' }}>
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
                 {messages.map(msg => (
                     <div key={msg.id} className={`flex ${msg.isMe ? 'justify-end' : 'justify-start'}`}>
-                        <div className={`max-w-[70%] p-3 rounded-2xl text-sm ${msg.isMe ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-white text-slate-700 shadow-sm rounded-tl-none'}`}>
+                        <div className={`max-w-[70%] p-3 rounded-2xl text-sm ${msg.isMe ? 'bg-indigo-600 text-white rounded-tr-none' : 'glass-raised text-slate-800 rounded-tl-none'}`}>
                             {msg.text}
                         </div>
                     </div>
@@ -120,9 +129,9 @@ const ChatFeature: React.FC<ChatFeatureProps> = ({ contacts, currentUser }) => {
             </div>
 
             {/* Input Area */}
-            <div className="bg-white p-3 border-t border-slate-100 fixed bottom-16 left-0 right-0 max-w-lg mx-auto">
+            <div className="p-3 border-t border-slate-900/10">
                 <div className="flex items-center space-x-2">
-                     <button className="p-2 bg-slate-100 rounded-full text-slate-500">
+                     <button className="p-2 glass-inset rounded-full text-slate-600">
                         <ImageIcon size={20} />
                     </button>
                     <input 
@@ -131,19 +140,20 @@ const ChatFeature: React.FC<ChatFeatureProps> = ({ contacts, currentUser }) => {
                         onChange={(e) => setInputText(e.target.value)}
                         onKeyPress={(e) => e.key === 'Enter' && handleSend()}
                         placeholder="Send message..."
-                        className="flex-1 bg-slate-50 rounded-full px-4 py-2 text-sm outline-none focus:ring-1 focus:ring-indigo-200"
+                        className="flex-1 min-w-0 glass-field rounded-full px-4 py-2 text-sm"
                     />
-                     <button className="p-2 bg-slate-100 rounded-full text-slate-500">
+                     <button className="p-2 glass-inset rounded-full text-slate-600">
                         <Mic size={20} />
                     </button>
                     {inputText && (
-                         <button onClick={handleSend} className="p-2 bg-indigo-600 rounded-full text-white animate-fadeIn">
+                         <button aria-label="Send" onClick={handleSend} className="p-2 bg-indigo-600 rounded-full text-white animate-fadeIn">
                             <Send size={18} />
                         </button>
                     )}
                 </div>
             </div>
         </div>
+      </div>
     );
 };
 

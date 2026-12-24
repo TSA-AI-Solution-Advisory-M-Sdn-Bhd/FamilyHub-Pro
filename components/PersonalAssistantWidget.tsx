@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MessageSquare, X, Send, Mic, Image as ImageIcon, Loader2, Sparkles } from 'lucide-react';
 import { parseAssistantCommand } from '../services/geminiService';
+import { readImage } from '../services/image';
 import { Bill, Reminder, AppSettings } from '../types';
 
 interface PersonalAssistantWidgetProps {
@@ -93,12 +94,12 @@ const PersonalAssistantWidget: React.FC<PersonalAssistantWidgetProps> = ({ onAdd
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
+      e.target.value = ''; // Allow picking the same file again
       if (file) {
-          const reader = new FileReader();
-          reader.onloadend = () => {
-              handleSendMessage(input, reader.result as string);
-          };
-          reader.readAsDataURL(file);
+          readImage(file).then(
+              image => handleSendMessage(input, image),
+              () => alert("This image format is not supported by your browser.")
+          );
       }
   };
 
@@ -132,7 +133,8 @@ const PersonalAssistantWidget: React.FC<PersonalAssistantWidgetProps> = ({ onAdd
         {!isOpen && (
             <button 
                 onClick={() => setIsOpen(true)}
-                className="fixed bottom-24 right-4 w-14 h-14 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full shadow-xl flex items-center justify-center text-white z-40 hover:scale-105 transition-transform animate-bounce-slow"
+                aria-label="Open personal assistant"
+                className="fixed bottom-nav right-4 lg:bottom-8 lg:right-8 w-14 h-14 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full shadow-xl flex items-center justify-center text-white z-40 hover:scale-105 transition-transform animate-bounce-slow"
             >
                 <Sparkles size={24} />
             </button>
@@ -140,26 +142,26 @@ const PersonalAssistantWidget: React.FC<PersonalAssistantWidgetProps> = ({ onAdd
 
         {/* Chat Window */}
         {isOpen && (
-            <div className="fixed bottom-24 right-4 w-80 h-96 bg-white rounded-3xl shadow-2xl z-50 flex flex-col border border-slate-100 overflow-hidden animate-slideUp">
+            <div className="fixed bottom-nav right-4 lg:bottom-8 lg:right-8 w-[calc(100%-2rem)] max-w-80 lg:max-w-96 h-96 lg:h-[32rem] max-h-[70dvh] glass-chrome rounded-3xl z-50 flex flex-col overflow-hidden animate-slideUp">
                 {/* Header */}
-                <div className="bg-slate-900 text-white p-3 flex justify-between items-center">
+                <div className="bg-indigo-700/85 text-white p-3 flex justify-between items-center">
                     <div className="flex items-center gap-2">
                         <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
                         <h3 className="font-bold text-sm">Personal Assistant</h3>
                     </div>
-                    <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-white">
+                    <button aria-label="Close assistant" onClick={() => setIsOpen(false)} className="text-indigo-100 hover:text-white">
                         <X size={18} />
                     </button>
                 </div>
 
                 {/* Messages */}
-                <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-slate-50">
+                <div className="flex-1 overflow-y-auto p-3 space-y-3">
                     {messages.map((msg) => (
                         <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                             <div className={`max-w-[85%] p-2.5 rounded-2xl text-xs ${
                                 msg.role === 'user' 
                                 ? 'bg-indigo-600 text-white rounded-tr-none' 
-                                : 'bg-white text-slate-700 shadow-sm border border-slate-100 rounded-tl-none'
+                                : 'glass text-slate-700 rounded-tl-none'
                             }`}>
                                 {msg.image && <img src={msg.image} className="w-full h-24 object-cover rounded-lg mb-2" />}
                                 {msg.text}
@@ -168,7 +170,7 @@ const PersonalAssistantWidget: React.FC<PersonalAssistantWidgetProps> = ({ onAdd
                     ))}
                     {isLoading && (
                         <div className="flex justify-start">
-                             <div className="bg-white p-2 rounded-2xl rounded-tl-none shadow-sm flex space-x-1 items-center">
+                             <div className="glass-raised p-2 rounded-2xl rounded-tl-none flex space-x-1 items-center">
                                 <div className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce"></div>
                                 <div className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-75"></div>
                                 <div className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-150"></div>
@@ -179,10 +181,11 @@ const PersonalAssistantWidget: React.FC<PersonalAssistantWidgetProps> = ({ onAdd
                 </div>
 
                 {/* Input */}
-                <div className="p-2 bg-white border-t border-slate-100 flex items-center gap-1">
+                <div className="p-2 border-t border-slate-900/10 flex items-center gap-1">
                     <button 
                         onClick={() => fileInputRef.current?.click()}
-                        className="p-2 text-slate-400 hover:text-indigo-600 rounded-full hover:bg-slate-50"
+                        aria-label="Attach image"
+                        className="p-2 text-slate-600 hover:text-indigo-600 rounded-full hover:bg-white/70"
                     >
                         <ImageIcon size={18} />
                     </button>
@@ -193,17 +196,19 @@ const PersonalAssistantWidget: React.FC<PersonalAssistantWidgetProps> = ({ onAdd
                         onChange={(e) => setInput(e.target.value)}
                         onKeyPress={(e) => e.key === 'Enter' && handleSendMessage(input)}
                         placeholder="Type or speak..."
-                        className="flex-1 bg-slate-50 rounded-full px-3 py-1.5 text-xs outline-none focus:ring-1 focus:ring-indigo-100"
+                        className="flex-1 min-w-0 glass-field rounded-full px-3 py-1.5 text-xs"
                     />
 
                     <button 
                         onClick={toggleListening}
-                        className={`p-2 rounded-full ${isListening ? 'text-red-500 animate-pulse' : 'text-slate-400 hover:text-indigo-600'}`}
+                        aria-label="Voice input"
+                        className={`p-2 rounded-full ${isListening ? 'text-red-500 animate-pulse' : 'text-slate-600 hover:text-indigo-600'}`}
                     >
                         <Mic size={18} />
                     </button>
                     <button 
                         onClick={() => handleSendMessage(input)}
+                        aria-label="Send"
                         disabled={!input.trim()}
                         className="p-2 bg-indigo-600 text-white rounded-full disabled:opacity-50"
                     >

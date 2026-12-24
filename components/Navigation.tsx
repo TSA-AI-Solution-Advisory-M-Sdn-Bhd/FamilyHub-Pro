@@ -1,43 +1,82 @@
 import React from 'react';
 import { ViewState } from '../types';
-import { Home, Calendar, Package, Receipt, MessageCircle, Bot } from 'lucide-react';
+import { Home, Calendar, Package, Receipt, MessageCircle, Bot, CreditCard, PieChart, Settings } from 'lucide-react';
+import { viewToHash } from '../hooks/useHashView';
+import InstallApp from './InstallApp';
 
 interface NavigationProps {
   currentView: ViewState;
-  onChangeView: (view: ViewState) => void;
 }
 
-const Navigation: React.FC<NavigationProps> = ({ currentView, onChangeView }) => {
-  const navItems = [
-    { view: ViewState.HOME, icon: Home, label: 'Home' },
-    { view: ViewState.CALENDAR, icon: Calendar, label: 'Calendar' },
-    { view: ViewState.INVENTORY, icon: Package, label: 'Inventory' },
-    { view: ViewState.BILLS, icon: Receipt, label: 'Bills' },
-    { view: ViewState.AI_ASSISTANT, icon: Bot, label: 'AI Helper' },
-    { view: ViewState.CHAT, icon: MessageCircle, label: 'Chat' },
-  ];
+const PRIMARY_ITEMS = [
+  { view: ViewState.HOME, icon: Home, label: 'Home' },
+  { view: ViewState.CALENDAR, icon: Calendar, label: 'Calendar' },
+  { view: ViewState.INVENTORY, icon: Package, label: 'Inventory' },
+  { view: ViewState.BILLS, icon: Receipt, label: 'Bills' },
+  { view: ViewState.AI_ASSISTANT, icon: Bot, label: 'AI Helper' },
+  { view: ViewState.CHAT, icon: MessageCircle, label: 'Chat' },
+];
+
+// On phones these are reached from the Home screen
+const SECONDARY_ITEMS = [
+  { view: ViewState.SUBSCRIPTIONS, icon: CreditCard, label: 'Subscriptions' },
+  { view: ViewState.PROFILE, icon: PieChart, label: 'My Profile' },
+  { view: ViewState.ADMIN, icon: Settings, label: 'Admin' },
+];
+
+/** Phones and tablets */
+export const BottomNav: React.FC<NavigationProps> = ({ currentView }) => (
+  <nav aria-label="Main" className="lg:hidden fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-w-lg mx-auto glass-chrome rounded-3xl z-30">
+    <div className="flex justify-around items-center h-16 px-1">
+      {PRIMARY_ITEMS.map(item => {
+        const isActive = currentView === item.view;
+        return (
+          <a
+            key={item.view}
+            href={viewToHash(item.view)}
+            aria-current={isActive ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center w-full h-full transition-colors duration-200 ${
+              isActive ? 'text-indigo-600' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
+            <span className="text-[10px] mt-1 font-medium">{item.label}</span>
+          </a>
+        );
+      })}
+    </div>
+  </nav>
+);
+
+/** Desktop */
+export const Sidebar: React.FC<NavigationProps> = ({ currentView }) => {
+  const renderItem = (item: typeof PRIMARY_ITEMS[number]) => {
+    const isActive = currentView === item.view;
+    return (
+      <a
+        key={item.view}
+        href={viewToHash(item.view)}
+        aria-current={isActive ? 'page' : undefined}
+        className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+          isActive ? 'glass-raised text-indigo-600' : 'text-slate-600 hover:bg-white/50 hover:text-slate-900'
+        }`}
+      >
+        <item.icon size={20} strokeWidth={isActive ? 2.5 : 2} />
+        {item.label}
+      </a>
+    );
+  };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-100 shadow-lg pb-safe z-50">
-      <div className="flex justify-around items-center h-16 max-w-lg mx-auto">
-        {navItems.map((item) => {
-          const isActive = currentView === item.view;
-          return (
-            <button
-              key={item.view}
-              onClick={() => onChangeView(item.view)}
-              className={`flex flex-col items-center justify-center w-full h-full transition-colors duration-200 ${
-                isActive ? 'text-indigo-600' : 'text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-              <span className="text-[10px] mt-1 font-medium">{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
+    <nav aria-label="Main" className="hidden lg:flex flex-col w-60 shrink-0 my-4 ml-4 glass-chrome rounded-3xl p-4 overflow-y-auto">
+      <a href={viewToHash(ViewState.HOME)} className="flex items-center gap-3 px-3 py-2 mb-6">
+        <img src="/favicon.svg" alt="" className="w-9 h-9" />
+        <span className="font-bold text-slate-800">FamilyHub Pro</span>
+      </a>
+      <div className="space-y-1">{PRIMARY_ITEMS.map(renderItem)}</div>
+      <hr className="my-4 border-slate-900/10" />
+      <div className="space-y-1">{SECONDARY_ITEMS.map(renderItem)}</div>
+      <div className="mt-auto pt-6"><InstallApp /></div>
     </nav>
   );
 };
-
-export default Navigation;

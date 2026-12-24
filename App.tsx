@@ -1,17 +1,24 @@
 
-import React, { useState, useEffect } from 'react';
-import Navigation from './components/Navigation';
+import React, { lazy, Suspense, useState, useEffect } from 'react';
+import { Loader2 } from 'lucide-react';
+import { BottomNav, Sidebar } from './components/Navigation';
+import PwaStatus from './components/PwaStatus';
 import Dashboard from './features/Dashboard';
-import CalendarFeature from './features/CalendarFeature';
-import InventoryFeature from './features/InventoryFeature';
-import BillsFeature from './features/BillsFeature';
-import SubscriptionsFeature from './features/SubscriptionsFeature';
-import ChatFeature from './features/ChatFeature';
-import AdminFeature from './features/AdminFeature';
-import AIAssistantFeature from './features/AIAssistantFeature';
-import ProfileFeature from './features/ProfileFeature';
+import { useHashView } from './hooks/useHashView';
+import { flushOutbox, queueWrite } from './services/outbox';
+import { loadLocal, saveLocal } from './services/storage';
 import { ViewState, Property, Reminder, InventoryItem, Bill, Subscription, Contact, UserProfile, AppSettings } from './types';
-import { supabase, toCamelCase, toSnakeCase } from './services/supabaseClient';
+import { supabase, toCamelCase } from './services/supabaseClient';
+
+// Loaded on first visit; the service worker precaches them for offline use
+const CalendarFeature = lazy(() => import('./features/CalendarFeature'));
+const InventoryFeature = lazy(() => import('./features/InventoryFeature'));
+const BillsFeature = lazy(() => import('./features/BillsFeature'));
+const SubscriptionsFeature = lazy(() => import('./features/SubscriptionsFeature'));
+const ChatFeature = lazy(() => import('./features/ChatFeature'));
+const AdminFeature = lazy(() => import('./features/AdminFeature'));
+const AIAssistantFeature = lazy(() => import('./features/AIAssistantFeature'));
+const ProfileFeature = lazy(() => import('./features/ProfileFeature'));
 
 // --- Mock Data Initialization (Fallback) ---
 const MOCK_PROPERTIES: Property[] = [
@@ -30,9 +37,7 @@ const DEFAULT_PROFILE: UserProfile = {
   name: 'Admin User', 
   monthlyIncome: 0, 
   monthlyExpenseTarget: 5000, 
-  language: 'en',
-  subscriptionPlan: 'free',
-  isPro: false
+  language: 'en'
 };
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -48,14 +53,11 @@ const useSyncedState = <T extends { id: string }>(
 ): [T[], React.Dispatch<React.SetStateAction<T[]>>, (item: T) => void, (item: T) => void, (id: string) => void] => {
   
   // 1. Initialize from LocalStorage
-  const [data, setData] = useState<T[]>(() => {
-    const stickyValue = window.localStorage.getItem(key);
-    return stickyValue !== null ? JSON.parse(stickyValue) : defaultValue;
-  });
+  const [data, setData] = useState<T[]>(() => loadLocal(key, defaultValue));
 
   // 2. Persist to LocalStorage whenever data changes
   useEffect(() => {
-    window.localStorage.setItem(key, JSON.stringify(data));
+    saveLocal(key, data);
   }, [key, data]);
 
   // 3. Supabase Sync Logic
@@ -64,6 +66,8 @@ const useSyncedState = <T extends { id: string }>(
 
       // Fetch initial data from DB
       const fetchData = async () => {
+          // Send offline changes first; until they are through, local data is newer
+          if (!(await flushOutbox())) return;
           const { data: dbData, error } = await supabase.from(tableName).select('*');
           if (!error && dbData) {
               // Merge strategy: Server wins on load. 
@@ -72,6 +76,7 @@ const useSyncedState = <T extends { id: string }>(
           }
       };
       fetchData();
+      window.addEventListener('online', fetchData);
 
       // Realtime Subscription
       const channel = supabase.channel(`public:${tableName}`)
@@ -93,35 +98,26 @@ const useSyncedState = <T extends { id: string }>(
           })
           .subscribe();
 
-      return () => { supabase.removeChannel(channel); };
+      return () => {
+          window.removeEventListener('online', fetchData);
+          supabase.removeChannel(channel);
+      };
   }, [tableName]);
 
   // 4. Action Wrappers (Update Local + Send to DB)
-  const add = async (item: T) => {
-      // Optimistic Update
+  const add = (item: T) => {
       setData(prev => [item, ...prev]); 
-      if (supabase) {
-          const { error } = await supabase.from(tableName).insert(toSnakeCase(item));
-          if (error) console.error(`Supabase Insert Error (${tableName}):`, error);
-      }
+      queueWrite(tableName, 'insert', item.id, item);
   };
 
-  const update = async (item: T) => {
-      // Optimistic Update
+  const update = (item: T) => {
       setData(prev => prev.map(i => i.id === item.id ? item : i));
-      if (supabase) {
-           const { error } = await supabase.from(tableName).update(toSnakeCase(item)).eq('id', item.id);
-           if (error) console.error(`Supabase Update Error (${tableName}):`, error);
-      }
+      queueWrite(tableName, 'update', item.id, item);
   };
 
-  const remove = async (id: string) => {
-      // Optimistic Update
+  const remove = (id: string) => {
       setData(prev => prev.filter(i => i.id !== id));
-      if (supabase) {
-          const { error } = await supabase.from(tableName).delete().eq('id', id);
-          if (error) console.error(`Supabase Delete Error (${tableName}):`, error);
-      }
+      queueWrite(tableName, 'delete', id);
   };
 
   return [data, setData, add, update, remove];
@@ -133,30 +129,27 @@ const useSyncedObject = <T extends { id: string }>(
     tableName: string, 
     defaultValue: T
 ): [T, (item: T) => void] => {
-    const [data, setData] = useState<T>(() => {
-        const stickyValue = window.localStorage.getItem(key);
-        return stickyValue !== null ? JSON.parse(stickyValue) : defaultValue;
-    });
+    const [data, setData] = useState<T>(() => loadLocal(key, defaultValue));
 
     useEffect(() => {
-        window.localStorage.setItem(key, JSON.stringify(data));
+        saveLocal(key, data);
     }, [key, data]);
 
     useEffect(() => {
         if (!supabase) return;
         const fetchData = async () => {
+            if (!(await flushOutbox())) return;
             const { data: dbData } = await supabase.from(tableName).select('*').eq('id', defaultValue.id).single();
             if (dbData) setData(toCamelCase(dbData));
         };
         fetchData();
+        window.addEventListener('online', fetchData);
+        return () => window.removeEventListener('online', fetchData);
     }, [tableName]);
 
-    const update = async (item: T) => {
+    const update = (item: T) => {
         setData(item);
-        if (supabase) {
-            // Upsert (Insert or Update)
-            await supabase.from(tableName).upsert(toSnakeCase(item));
-        }
+        queueWrite(tableName, 'upsert', item.id, item);
     };
 
     return [data, update];
@@ -164,18 +157,15 @@ const useSyncedObject = <T extends { id: string }>(
 
 // Plain LocalStorage hook for non-synced settings
 const useStickyState = <T,>(key: string, defaultValue: T): [T, React.Dispatch<React.SetStateAction<T>>] => {
-  const [value, setValue] = useState<T>(() => {
-    const stickyValue = window.localStorage.getItem(key);
-    return stickyValue !== null ? JSON.parse(stickyValue) : defaultValue;
-  });
+  const [value, setValue] = useState<T>(() => loadLocal(key, defaultValue));
   useEffect(() => {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    saveLocal(key, value);
   }, [key, value]);
   return [value, setValue];
 };
 
 const App: React.FC = () => {
-  const [currentView, setCurrentView] = useState<ViewState>(ViewState.HOME);
+  const [currentView, setCurrentView] = useHashView();
   const [aiContextMode, setAiContextMode] = useState<'financial' | 'counselor'>('financial');
   
   // -- State Management (Synced with Supabase) --
@@ -339,20 +329,19 @@ const App: React.FC = () => {
     }
   };
 
-  const shouldShowNav = currentView !== ViewState.ADMIN;
-
   return (
-    <div 
-      className="bg-slate-50 min-h-screen text-slate-900 font-sans max-w-lg mx-auto shadow-2xl overflow-hidden relative"
-      style={{ transform: 'translate(0)' }} 
-    >
-      <main className="h-full overflow-y-auto no-scrollbar">
-        {renderContent()}
-      </main>
-
-      {shouldShowNav && (
-          <Navigation currentView={currentView} onChangeView={setCurrentView} />
-      )}
+    <div className="h-dvh flex text-slate-900 font-sans">
+      <Sidebar currentView={currentView} />
+      <div className="flex-1 min-w-0 flex flex-col pt-safe">
+        <PwaStatus />
+        {/* The key resets the scroll position when the screen changes */}
+        <main key={currentView} className="flex-1 min-h-0 overflow-y-auto">
+          <Suspense fallback={<div className="h-full flex items-center justify-center text-slate-400"><Loader2 className="animate-spin" /></div>}>
+            {renderContent()}
+          </Suspense>
+        </main>
+        {currentView !== ViewState.ADMIN && <BottomNav currentView={currentView} />}
+      </div>
     </div>
   );
 };
