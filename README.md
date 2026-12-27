@@ -1,15 +1,18 @@
 # FamilyHub Pro
 
 FamilyHub Pro keeps a household's calendar, bills, subscriptions and belongings in one place, for one
-home or several. It also guides a yearly family meeting and prepares a Malaysian income tax return. It runs in the browser on phones and desktops, installs like an app, and keeps working
-offline. It is free and open source, with no paid plans.
+home or several. It also guides a yearly family meeting and prepares a Malaysian income tax return. It
+runs in the browser on phones and desktops, installs like an app, and keeps working offline. It is free
+and open source, with no paid plans.
 
 ![Home page with today's reminders and unpaid bills](docs/screenshots/home.jpg)
 
 - **No account needed.** Data stays in your browser unless you connect your own database.
 - **Works offline.** After your first visit, every page opens without a connection.
-- **Optional AI.** Bring your own Gemini or OpenAI key to scan bills, fill in your tax form and ask
-  questions.
+- **Your languages and currencies.** Switch between English, Simplified Chinese and Malay at any time, and
+  keep each amount in its own currency.
+- **Optional AI.** Bring your own Gemini or OpenAI key to scan bills and payslips, fill in your tax form
+  and ask questions.
 
 [Features](#features) | [Quick start](#quick-start) | [Configuration](#configuration) |
 [Deploy](#deploy) | [Privacy](#privacy) | [Known limitations](#known-limitations)
@@ -21,7 +24,8 @@ All names and amounts in the screenshots are made up.
 ### Home
 
 The first screen shows the number of unpaid family bills and today's reminders for the selected home.
-Switch homes from the menu at the top. The calendar, inventory and family bills follow your choice.
+Switch homes from the menu at the top. The calendar, inventory and family bills follow your choice. On a
+phone, the globe beside it changes the language.
 
 The round button in the corner opens the personal assistant. Type, speak or send a photo, and it adds a
 bill or reminder for you. This needs an AI key.
@@ -44,13 +48,34 @@ bill or reminder for you. This needs an AI key.
   saving. This needs an AI key.
 - Upcoming subscriptions appear next to unpaid bills.
 - The chart shows up to six months of paid bills, with your current subscription cost on top.
+- Bills in other currencies keep their own amount, and are converted for the totals.
 
 ### Subscriptions
 
 ![Subscriptions page with a monthly total and three services](docs/screenshots/subscriptions.jpg)
 
 Track services such as Netflix or cloud storage, monthly or yearly. The total converts yearly plans to a
-monthly cost.
+monthly cost, and other currencies to yours.
+
+### Income and spending target
+
+![Profile page with monthly income in three currencies and an expense target](docs/screenshots/profile.jpg)
+
+On **My Profile**, type what your family earns and what you want to spend each month.
+
+- **Any amount, any currency.** Add as many incomes as you have, such as a salary in MYR, customers in USD
+  and rent in CNY. The total is shown in your own currency.
+- **Scan.** Take a photo or choose a PDF of a payslip, EA form, invoice, rent receipt, dividend voucher or
+  budget. The app reads the figures for you to check, and saves nothing until you press **Save**. This needs
+  an AI key.
+- **Income records.** Keep each payslip or invoice. They fill in your LHDN form by themselves, and months
+  without a record use your monthly income as an estimate.
+- **Exchange rates.** Each record keeps the rate used for tax: Bank Negara Malaysia's rate on the day you
+  were paid, or the average of the month or year when you give no day. You can type your bank's rate instead.
+
+![Income in US dollars with Bank Negara's rate and the amount in ringgit](docs/screenshots/income-dialog.jpg)
+
+The page also shows how this month's personal bills compare with your target.
 
 ### Family meeting
 
@@ -76,28 +101,48 @@ Once a year, look back together and plan the next year. The page has four steps:
 
 ### Income tax (Malaysia)
 
-![Income tax page with the estimated refund and the form](docs/screenshots/tax.jpg)
+![Income tax page with the choice between Form BE and Form B, and the estimate](docs/screenshots/tax.jpg)
 
-Prepares Form BE for residents without a business, for the years of assessment 2025 and 2026.
+Prepares the return of a resident, for the years of assessment 2025 and 2026. Choose the form at the top:
 
-- **The form fills itself where it can.** Paid internet bills count towards lifestyle relief, and the
-  income on your profile gives a first estimate. The limits, rebates and tax are worked out as you type.
+| Form | For | Last day online |
+| --- | --- | --- |
+| **Form BE** | Salary, rent, dividends and other income, but no business | 30 April |
+| **Form B** | A business of your own or a partnership, with or without a salary | 30 June |
+
+LHDN has usually accepted online returns for 15 more days.
+
+- **The form fills itself where it can.** Your income records, monthly income, paid internet bills and CP500
+  payments go in, and each amount says where it came from. Type a figure to replace it.
+- **Form B** includes the profit and loss account of your main business and works out the taxable income like
+  LHDN's worksheet HK-1. Losses, partnerships and the spouse's income are covered.
 - **Receipts.** Record what you can claim during the year, and see how much of each limit is left.
 - **Assistant.** Send your EA form or a receipt, or ask a question in any language. It suggests changes to
   the form, and nothing changes until you apply them. This needs an AI key.
-- **Submit.** Download a completed worksheet as a PDF or for Excel, with the same item numbers as Form BE.
+- **Submit.** Download a completed worksheet as a PDF or for Excel, with the same item numbers as LHDN's form.
 - **LHDN.** The latest LHDN announcements, deadlines, tax rates, changes for this year and next, and links
   to the official pages.
 
 ![LHDN tab with the latest announcements and deadlines](docs/screenshots/tax-lhdn.jpg)
 
-> [!IMPORTANT]
-> The app cannot send your return. LHDN accepts only online returns from individuals since year of
-> assessment 2023, so you enter the figures in e-BE on [MyTax](https://mytax.hasil.gov.my) yourself. The
-> result is an estimate, not tax advice.
+#### CP500, CP204 and other CP forms
 
-The rules were checked against LHDN and Ministry of Finance documents on 24 December 2026. LHDN had not yet
-published its relief list and form for 2026, so that year uses the 2025 list with the Budget 2026 changes.
+![CP forms tab with six CP500 instalments](docs/screenshots/tax-cp.jpg)
+
+- **CP500**, for people with business, rent or royalty income. Enter the total on your notice to see the six
+  instalments, tick what you have paid, and work out a change with **CP502**. Paid amounts go into your form.
+- **CP204**, for companies, PLTs, trusts and co-operatives. Estimate the tax, check it against the 85%
+  minimum, see each instalment, and plan a change with **CP204A** in month 6, 9 or 11.
+- Add the dates to the family calendar, and download the schedule as a PDF.
+- A short guide says what the other forms are for, such as EA, TP1, TP3, CP22, CP39 and CP58.
+
+> [!IMPORTANT]
+> The app cannot send anything to LHDN. LHDN accepts only online returns from individuals since year of
+> assessment 2023, so you enter the figures in e-BE or e-B on [MyTax](https://mytax.hasil.gov.my) yourself.
+> CP204 is also sent online there. The results are estimates, not tax advice.
+
+The rules were checked against LHDN and Ministry of Finance documents in December 2026. LHDN had not yet
+published its relief list and forms for 2026, so that year uses the 2025 ones with the Budget 2026 changes.
 
 ### Inventory
 
@@ -117,12 +162,6 @@ published its relief list and form for 2026, so that year uses the 2025 list wit
 
 AI answers can be wrong. They do not replace advice from a qualified professional.
 
-### Profile
-
-![Profile page with income, expense target and progress bar](docs/screenshots/profile.jpg)
-
-Set your monthly income and a spending target, and see how your personal bills compare.
-
 ### Chat
 
 ![Chat page with contacts beside a conversation](docs/screenshots/chat.jpg)
@@ -132,9 +171,20 @@ A preview of the family chat screen. Messages are not sent to anyone yet: see
 
 ### Admin
 
-![Admin page with homes, family members and settings](docs/screenshots/admin.jpg)
+![Admin page with today's exchange rates, homes and family members](docs/screenshots/admin.jpg)
 
-Add homes and family members, choose a default currency from 30, and set your AI provider, key and model.
+Add homes and family members, choose the currency for totals from 32, see today's exchange rates, and set
+your AI provider, key and model.
+
+### Languages
+
+| 简体中文 | 简体中文 | Bahasa Melayu |
+| --- | --- | --- |
+| ![Home page in Chinese](docs/screenshots/mobile-chinese-home.jpg) | ![Income tax page in Chinese](docs/screenshots/mobile-chinese.jpg) | ![Profile page in Malay](docs/screenshots/mobile-malay.jpg) |
+
+Choose English, Simplified Chinese or Malay in the sidebar, at the top of Home on a phone, or on My Profile.
+The first time, the app follows your browser. Downloads, dates and AI answers use the same language. What
+you typed yourself is not translated.
 
 ### On your phone
 
@@ -151,7 +201,7 @@ updating.
 You need [Node.js](https://nodejs.org) 20.19 or newer.
 
 ```bash
-git clone https://github.com/Steveser1989/FamilyHub-Pro.git
+git clone https://github.com/TSA-AI-Solution-Advisory-M-Sdn-Bhd/FamilyHub-Pro.git
 cd FamilyHub-Pro
 npm install
 npm run dev
@@ -288,8 +338,9 @@ There is no tracking and no FamilyHub server. The app does contact these service
 
 | Service | When | What it receives |
 | --- | --- | --- |
-| Google Gemini or OpenAI | When you use an AI feature | Your messages and photos. The Financial helper also sends your bills, subscriptions, name, income and target. The tax assistant sends the figures and receipts on your form, bills and subscriptions, but not your name or tax number. The family meeting sends answers, goals and totals, with the names of family members replaced. |
-| Supabase | Only if you connect it | All data except settings, AI keys and income tax |
+| Google Gemini or OpenAI | When you use an AI feature | Your messages, photos and scanned files. The Financial helper also sends your bills, subscriptions, name, income and target. The tax assistant sends the figures and receipts on your form, bills and subscriptions, but not your name, tax number, business details or the names of employers and customers. The family meeting sends answers, goals and totals, with the names of family members replaced. |
+| Supabase | Only if you connect it | All data except settings, AI keys, income records and income tax. The profile includes your total monthly income and target. |
+| api.frankfurter.dev | When something is in another currency, or when you open Admin or Income Tax | Currency codes and dates, never amounts |
 | Your own host | When you open the LHDN tab | A request for the latest news, which the server function fetches from hasil.gov.my |
 | ui-avatars.com | When family members are shown | The name shown on each avatar |
 | Google Fonts and Unsplash | When the app loads | A normal request for a font or the sample home photo |
@@ -302,17 +353,15 @@ the browser's site data deletes everything that is not synced.
 - Chat messages are not delivered or saved. The call, photo and microphone buttons there do nothing, and
   the message board on Home is a sample.
 - Inviting someone adds them to the list, but no email is sent.
-- Income tax covers residents without a business. Business income (Form B), non-residents (Form M), angel
-  investor and other incentives, income of earlier years and exempt foreign income are not included. Tax
-  data is not synced or backed up, so download the worksheet to keep a copy.
-- The family meeting counts bills in your default currency only, and says how many it left out.
+- Income tax covers residents only, not non-residents (Form M). The balance sheet in Form B, pioneer status
+  and other incentives, balancing charges, income of earlier years and the details of foreign income are not
+  included. Company returns (Form C) are not covered, only the CP204 estimate.
+- Tax and income records are not synced or backed up, so download the worksheet to keep a copy.
+- Totals use today's exchange rate, also for older bills. The tax form uses the rate saved with each income.
 - Reminders do not send notifications. The repeat setting is shown as a label, and later dates are not
   added to the calendar.
-- The interface is in English only. The language setting switches voice input between Chinese and English.
-- Amounts in different currencies are added together without conversion. The subscription total is rounded
-  to a whole number.
+- LHDN's announcements appear in the language LHDN wrote them in.
 - New bills and reminders use the UTC date by default, which can be a day off from yours.
-- The spending progress on Profile counts all personal bills, not only this month's.
 - The **Custom** AI provider currently works the same as Gemini.
 
 ## Built with
@@ -323,10 +372,12 @@ Supabase, Gemini and OpenAI.
 ```text
 App.tsx       App shell, data and sync
 features/     One file per page
-components/   Navigation, dialogs, personal assistant, and the parts of the tax and meeting pages
+components/   Navigation, dialogs, personal assistant, and the parts of the income, tax and meeting pages
 api/          Server function for LHDN news
-hooks/        Page addresses, install prompt, online status
-services/     Storage, offline queue, Supabase, AI, PDF, and the tax and meeting logic
+hooks/        Page addresses, install prompt, online status, exchange rates for income
+locales/      Chinese and Malay texts
+services/     Storage, offline queue, Supabase, AI, PDF, languages, exchange rates, and the income, tax and
+              meeting logic
 public/       App icons
 ```
 
@@ -338,8 +389,19 @@ Issues and pull requests are welcome. Before opening a pull request, run `npm ru
 ### Adding a tax year
 
 The tax rules are in `services/tax/rules.ts`, with their sources at the top. Add an entry to `TAX_YEARS` with
-the limits, rates and dates from LHDN's own pages. The form, calculation, downloads and assistant all read
-from it.
+the limits, rates and dates from LHDN's own pages. `due` holds the last days for Form BE and Form B. The item
+numbers are written as on Form BE, and `taxRules` changes them for Form B. The form, calculation, downloads and
+assistant all read from it.
+
+### Adding a language
+
+English text is the key: `t('Monthly income')` looks up the translation and falls back to English.
+
+1. Copy `locales/ms.ts` to a new file and translate the right-hand side. Keep the names in braces, such as
+   `{amount}`.
+2. Add the language to `LANGUAGES` and `LOADERS` in `services/i18n.ts`.
+
+`npm run typecheck` lists every text that is still missing.
 
 ## License
 
