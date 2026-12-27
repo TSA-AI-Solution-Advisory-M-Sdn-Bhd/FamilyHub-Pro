@@ -7,7 +7,8 @@ and open source, with no paid plans.
 
 ![Home page with today's reminders and unpaid bills](docs/screenshots/home.jpg)
 
-- **No account needed.** Data stays in your browser unless you connect your own database.
+- **Yours alone.** Data stays in your browser unless you connect your own database. With a database, everyone signs in
+  with a user ID and password from the family's admin. No email address is needed.
 - **Works offline.** After your first visit, every page opens without a connection.
 - **Your languages and currencies.** Switch between English, Simplified Chinese and Malay at any time, and
   keep each amount in its own currency.
@@ -33,7 +34,7 @@ All names and amounts in the screenshots are made up.
 | [Inventory](#inventory) | Find what you own and where it is kept | |
 | [AI Helper](#ai-helper) | Needs an AI key | Talk about money or personal matters |
 | [Chat](#chat) | Preview only | |
-| [Admin](#admin) | Manage homes, family members, currency and AI | |
+| [Admin](#admin) | Manage homes, family members, sign-in accounts, currency and AI | |
 
 The whole app works in [three languages](#languages) and with [32 currencies](#currencies-and-exchange-rates). You can
 [install it and use it offline](#install-offline-use-and-devices).
@@ -385,6 +386,8 @@ A preview of the family chat screen. Messages are not sent to anyone yet: see
 - **Family members.** Add a spouse, parent, child or other relative by email address. The part before the @ becomes
   the name, which you can then choose in the calendar and the family meeting. After you remove someone, reminders and
   meeting notes keep the name.
+- **Sign-in accounts**, once a database is connected. An admin adds an account with a user ID, name and password, and can
+  later change the name, role or password, or remove it. Removing an account ends its access at once.
 - **Currency** for all totals, and today's rates of the most common ones.
 - **Language**, also available in the sidebar and on My Profile.
 - **AI provider.** Choose Google Gemini or OpenAI, and enter your own key and model.
@@ -413,7 +416,8 @@ A preview of the family chat screen. Messages are not sent to anyone yet: see
   the device. AI features, LHDN news and new exchange rates need the internet.
 - **Updates.** When a new version is ready, the app asks before updating, so a half-filled form is not lost.
 - **Storage.** Photos are made smaller before saving, and the app tells you when the browser's storage is full.
-- **Sync.** Optional, with your own database: see [Sync between devices](#sync-between-devices).
+- **Sign-in and sync.** Optional, with your own database: see [Sign-in and sync](#sign-in-and-sync). After signing in once,
+  the app also opens offline.
 
 ## Quick start
 
@@ -443,113 +447,77 @@ server or build again.
 | Variable | Purpose |
 | --- | --- |
 | `VITE_GOOGLE_AI_KEY` | Default Gemini key for everyone who uses your site |
-| `VITE_SUPABASE_URL` | Supabase project URL, for syncing devices |
-| `VITE_SUPABASE_ANON_KEY` | Supabase anon key, for syncing devices |
+| `VITE_SUPABASE_URL` | Supabase project URL, for sign-in and sync |
+| `VITE_SUPABASE_ANON_KEY` | Supabase anon or publishable key, for sign-in and sync |
+| `SUPABASE_SERVICE_ROLE_KEY` | Lets the server function `api/users.js` manage accounts. Secret. |
+| `SETUP_CODE` | A long random text that you choose. Whoever creates the first account has to enter it. Secret. |
+
+Vercel's Supabase integration sets `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, which work in place of
+the two `VITE_SUPABASE_*` values.
 
 > [!WARNING]
-> Every `VITE_*` value ends up in the public JavaScript, where any visitor can read it. Restrict the
-> Gemini key to your domain, and never put a Supabase `service_role` key here.
+> Every `VITE_*` and `NEXT_PUBLIC_SUPABASE_*` value ends up in the public JavaScript, where any visitor can read it.
+> Restrict the Gemini key to your domain, and never give the `service_role` key or the setup code such a name.
 
 ### AI key
 
 The simplest way is to open **Admin > App Configuration** and enter your own Gemini or OpenAI key and
 model name. The key is saved, unencrypted, in that browser only.
 
-### Sync between devices
+### Sign-in and sync
 
-Connect a [Supabase](https://supabase.com) project to share data between devices. Changes made offline
-are sent when the connection returns.
-
-> [!WARNING]
-> - The app has no sign-in. Anyone who can open your site can read and change everything in the
->   database, so put the site behind your host's password or access protection.
-> - The first time a browser connects, the data in the database replaces what that browser had saved.
->   There is no import tool, so connect before you add anything.
+Connect a [Supabase](https://supabase.com) project to share data between devices. Everyone then signs in with a user ID
+and password. Changes made offline are sent when the connection returns.
 
 1. Create a Supabase project.
-2. Open its SQL editor and run the script below.
-3. Add the project URL and anon key to `.env.local`.
+2. Open its SQL editor and run [`supabase/schema.sql`](supabase/schema.sql).
+3. Set the four Supabase values from the table above, in `.env.local` or in the settings of your host.
+4. Open the site and create the first account with your setup code. It is the admin.
+5. Add the rest of the family under **Admin > Sign-in accounts**.
+
+How it works:
+
+- **Who can read the data.** The database only answers people with an account in the app. The public key alone shows
+  nothing, and neither does signing up with Supabase directly.
+- **Passwords** are kept by Supabase Auth, which stores them hashed and limits the number of attempts. The app turns a user
+  ID into an internal address ending in `@users.familyhub.internal`, because Supabase needs one. No mail is sent to it.
+- **What is shared.** Everyone who signs in can see and change the homes, calendar, bills, subscriptions, inventory, family
+  members and meetings. The profile, with its monthly income and target, is only for its owner.
+- **What stays on the device.** Settings, AI keys, income records and income tax. Income and tax are kept apart for each
+  person who signs in on the same browser.
+- **Signing out** removes the family's data from the device, but not the income and tax records.
+
+> [!WARNING]
+> The first time a browser connects, the data in the database replaces what that browser had saved. There is no import
+> tool, so connect before you add anything.
 
 <details>
-<summary>Database script</summary>
+<summary>Already connected before there was a sign-in?</summary>
 
-```sql
-create table properties (
-  id text primary key, name text not null, address text, image_url text
-);
-create table reminders (
-  id text primary key, title text not null, date text, time text, type text,
-  person text, completed boolean default false, property_id text, repeat text
-);
-create table inventory (
-  id text primary key, name text not null, category text, quantity numeric,
-  location text, property_id text, is_private boolean default false,
-  expiry_date text, image_url text
-);
-create table bills (
-  id text primary key, category text, type text, title text, amount numeric,
-  currency text, due_date text, is_paid boolean default false, property_id text, image_url text
-);
-create table subscriptions (
-  id text primary key, category text, service_name text, cost numeric,
-  currency text, cycle text, renewal_date text, icon text
-);
-create table contacts (
-  id text primary key, name text not null, email text, avatar text,
-  last_message text, online boolean, role text
-);
-create table profiles (
-  id text primary key, name text, monthly_income numeric,
-  monthly_expense_target numeric, language text
-);
-create table meeting_entries (
-  id text primary key, year integer not null, kind text not null, topic text, text text,
-  note text, person text, date text, time text, amount numeric, status text
-);
-
--- The app has no sign-in, so it connects as "anon".
-grant select, insert, update, delete
-  on properties, reminders, inventory, bills, subscriptions, contacts, profiles, meeting_entries to anon;
-
--- Live updates between open devices.
-alter publication supabase_realtime
-  add table properties, reminders, inventory, bills, subscriptions, contacts, meeting_entries;
-
--- The first home. The app expects one with the id 1.
-insert into properties (id, name) values ('1', 'My home');
-```
-
-If row level security is turned on for these tables, the app cannot use them until you add policies for
-`anon`.
-
-</details>
-
-<details>
-<summary>Already connected before the family meeting was added?</summary>
-
-Run this before you use the Family Meeting page. Until then, meetings stay on the device where you wrote
-them, and adding the table later replaces them with the empty table.
-
-```sql
-create table meeting_entries (
-  id text primary key, year integer not null, kind text not null, topic text, text text,
-  note text, person text, date text, time text, amount numeric, status text
-);
-grant select, insert, update, delete on meeting_entries to anon;
-alter publication supabase_realtime add table meeting_entries;
-```
+Run `supabase/schema.sql` once more. It keeps your data, adds the missing tables, and closes the database to anyone who is
+not signed in. Then continue with step 3. Profiles are now separate for each person, so enter your name and monthly income
+again.
 
 </details>
 
 ## Deploy
 
 Run `npm run build` and upload `dist/` to any static host. The site must use HTTPS and sit at the root of
-its domain, such as `https://family.example.com/`. No server or rewrite rules are needed.
+its domain, such as `https://family.example.com/`. No rewrite rules are needed.
 
-The LHDN news on the Income Tax page is the one part that needs a small server function, because LHDN's
-site does not let other sites read it from the browser. Vercel should pick up `api/lhdn-news.js` by itself;
-this has not been tested on a live deployment yet. On hosts without functions, the page links to LHDN's
-news instead.
+Two parts need server functions, which Vercel runs from the `api/` folder by itself:
+
+- `api/users.js` manages the accounts. Without it, people can sign in, but nobody can add an account.
+- `api/lhdn-news.js` reads LHDN's news, because LHDN's site does not let other sites read it from the browser. Without it,
+  the page links to LHDN's news instead.
+
+To deploy from your computer to Vercel, without connecting a Git repository:
+
+1. Run `npx vercel link` in this folder, create a project, and choose not to connect a repository.
+2. In the project on vercel.com, open **Storage** and create a Supabase database. This sets the Supabase values.
+3. Add `SETUP_CODE` under **Settings > Environment Variables**.
+4. Run `supabase/schema.sql` in the SQL editor of the new database.
+5. Run `npx vercel --prod`.
 
 ## Privacy
 
@@ -558,9 +526,9 @@ There is no tracking and no FamilyHub server. The app does contact these service
 | Service | When | What it receives |
 | --- | --- | --- |
 | Google Gemini or OpenAI | When you use an AI feature | Your messages, photos and scanned files. The Financial helper also sends your bills, subscriptions, name, income and target. The tax assistant sends the figures and receipts on your form, bills and subscriptions, but not your name, tax number, business details or the names of employers and customers. The family meeting sends answers, goals and totals, with the names of family members replaced. |
-| Supabase | Only if you connect it | All data except settings, AI keys, income records and income tax. The profile includes your total monthly income and target. |
+| Supabase | Only if you connect it | User IDs, names and passwords for signing in, and all data except settings, AI keys, income records and income tax. The profile includes your total monthly income and target. |
 | api.frankfurter.dev | When something is in another currency, or when you open Admin or Income Tax | Currency codes and dates, never amounts |
-| Your own host | When you open the LHDN tab | A request for the latest news, which the server function fetches from hasil.gov.my |
+| Your own host | When you open the LHDN tab, the sign-in page or change an account | A request for the latest news, which the server function fetches from hasil.gov.my. For accounts, the user ID, name and password. |
 | ui-avatars.com | When family members are shown | The name shown on each avatar |
 | Google Fonts and Unsplash | When the app loads | A normal request for a font or the sample home photo |
 
@@ -581,7 +549,10 @@ the browser's site data deletes everything that is not synced.
   added to the calendar.
 - The name and role of a family member cannot be changed. Remove the person and add them again.
 - Renewal dates of subscriptions do not move forward by themselves.
-- Items in your own room are listed apart, but not hidden from other people who can open the app.
+- Personal bills and subscriptions, and items in your own room, are listed apart, but everyone who signs in can see them.
+- People cannot change their own password. An admin sets a new one, which also signs that person out on other devices
+  within an hour.
+- Without a database there is no sign-in, and anyone who can open the browser can open the app.
 - LHDN's announcements appear in the language LHDN wrote them in.
 - New bills and reminders use the UTC date by default, which can be a day off from yours.
 - The **Custom** AI provider currently works the same as Gemini.
@@ -595,10 +566,11 @@ Supabase, Gemini and OpenAI.
 App.tsx       App shell, data and sync
 features/     One file per page
 components/   Navigation, dialogs, personal assistant, and the parts of the income, tax and meeting pages
-api/          Server function for LHDN news
+api/          Server functions for accounts and LHDN news
 hooks/        Page addresses, install prompt, online status, exchange rates for income
 locales/      Chinese and Malay texts
-services/     Storage, offline queue, Supabase, AI, PDF, languages, exchange rates, and the income, tax and
+supabase/     Database script
+services/     Storage, offline queue, sign-in, Supabase, AI, PDF, languages, exchange rates, and the income, tax and
               meeting logic
 public/       App icons
 ```

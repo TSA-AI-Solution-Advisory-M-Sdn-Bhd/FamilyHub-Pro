@@ -4,6 +4,7 @@ import { Home, Calendar, Package, Receipt, MessageCircle, Bot, CreditCard, PieCh
 import { viewToHash } from '../hooks/useHashView';
 import InstallApp from './InstallApp';
 import LanguageSelect from './LanguageSelect';
+import SignOutButton from './SignOutButton';
 import { Text, t } from '../services/i18n';
 
 interface NavigationProps {
@@ -85,6 +86,7 @@ export const Sidebar: React.FC<NavigationProps & { language: string; onChangeLan
       <div className="mt-auto pt-6 space-y-3">
         <LanguageSelect value={language} onChange={onChangeLanguage} className="w-full" />
         <InstallApp />
+        <SignOutButton />
       </div>
     </nav>
   );

@@ -3,6 +3,9 @@ import { Property, Contact, ViewState, AppSettings, UserProfile, Bill, Reminder,
 import { Home, Trash2, Plus, Users, ChevronRight, Settings, Mail, Loader2, Camera, Key, Globe, Coins, Brain } from 'lucide-react';
 import Modal from '../components/Modal';
 import InstallApp from '../components/InstallApp';
+import Accounts from '../components/Accounts';
+import SignOutButton from '../components/SignOutButton';
+import { AppUser } from '../services/session';
 import { readImage } from '../services/image';
 import CurrencySelect from '../components/CurrencySelect';
 import LanguageSelect from '../components/LanguageSelect';
@@ -10,6 +13,7 @@ import RatesCard from '../components/RatesCard';
 import { Text, t, tName } from '../services/i18n';
 
 interface AdminFeatureProps {
+    user: AppUser | null;
     properties: Property[];
     contacts: Contact[];
     appSettings: AppSettings;
@@ -28,6 +32,7 @@ interface AdminFeatureProps {
 const ROLES: Record<NonNullable<Contact['role']>, Text> = { spouse: 'Spouse', parent: 'Parent', child: 'Child', other: 'Other' };
 
 const AdminFeature: React.FC<AdminFeatureProps> = ({ 
+    user,
     properties, 
     contacts, 
     appSettings,
@@ -161,8 +166,8 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                 </button>
             </div>
 
-            {/* The desktop sidebar has its own install button */}
-            <div className="lg:hidden mb-8 empty:hidden"><InstallApp /></div>
+            {/* The desktop sidebar has its own */}
+            <div className="lg:hidden mb-8 space-y-3 empty:hidden"><InstallApp /><SignOutButton /></div>
 
             {/* Settings Quick Access */}
             <section className="mb-8">
@@ -271,6 +276,8 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                     </div>
                 </div>
             </section>
+
+            {user?.role === 'admin' && <Accounts user={user} />}
             </div>
 
             {/* Add/Edit Property Modal */}

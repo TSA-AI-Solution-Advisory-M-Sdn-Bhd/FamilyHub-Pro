@@ -28,8 +28,8 @@ const run = ({ table, kind, id, row }: Operation) => {
 const drain = async () => {
   for (let op = readQueue()[0]; op; op = readQueue()[0]) {
     const { error, status } = await run(op);
-    // 0 = the request never got through, 502+ = server unavailable: retry later
-    if (error && (status === 0 || status >= 502)) return;
+    // 0 = the request never got through, 401 = the sign-in has run out, 502+ = server unavailable: retry later
+    if (error && (status === 0 || status === 401 || status >= 502)) return;
     if (error) console.error(`Supabase ${op.kind} error (${op.table}):`, error);
     const done = op.key;
     saveLocal(STORAGE_KEY, readQueue().filter(queued => queued.key !== done));
@@ -38,11 +38,15 @@ const drain = async () => {
 
 let draining: Promise<void> | null = null;
 
-/** Sends queued writes in order. Resolves to true when nothing is left waiting. */
+export const hasUnsentWrites = () => readQueue().length > 0;
+
+/** Sends queued writes in order. Resolves to true when nothing is left waiting and the database can be read. */
 export const flushOutbox = async (): Promise<boolean> => {
+  // Without a sign-in the database shows nothing, which must not replace what is saved here
+  if (!(await supabase!.auth.getSession()).data.session) return false;
   draining ??= drain().finally(() => { draining = null; });
   await draining;
-  return readQueue().length === 0;
+  return !hasUnsentWrites();
 };
 
 export const queueWrite = (table: string, kind: Kind, id: string, item?: unknown) => {

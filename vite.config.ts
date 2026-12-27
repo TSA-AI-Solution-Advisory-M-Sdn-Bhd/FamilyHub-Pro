@@ -1,22 +1,30 @@
-import { defineConfig, type Connect, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import lhdnNews from './api/lhdn-news.js'
+import users from './api/users.js'
 
-// `npm run dev` and `npm run preview` answer /api/lhdn-news like Vercel does
-const lhdnNewsPlugin = (): Plugin => {
-  const use = ({ middlewares }: { middlewares: Connect.Server }) => { middlewares.use('/api/lhdn-news', lhdnNews) }
-  return { name: 'lhdn-news', configureServer: use, configurePreviewServer: use }
+// `npm run dev` and `npm run preview` answer /api/... like Vercel does
+const apiPlugin = (mode: string): Plugin => {
+  const use = ({ middlewares }: { middlewares: Connect.Server }) => {
+    // For api/users.js, which runs in this process. These never go into the bundle.
+    Object.assign(process.env, loadEnv(mode, process.cwd(), ['SUPABASE_', 'SETUP_CODE', 'VITE_SUPABASE_', 'NEXT_PUBLIC_SUPABASE_']))
+    middlewares.use('/api/lhdn-news', lhdnNews)
+    middlewares.use('/api/users', users)
+  }
+  return { name: 'api', configureServer: use, configurePreviewServer: use }
 }
 
 // `define: { 'process.env': process.env }` used to inline the ENTIRE build
 // environment into the public JS bundle — any server-side secret that happened
 // to be exported at build time shipped to every visitor. Vite already exposes
-// VITE_* variables through import.meta.env, which is all this app needs.
-export default defineConfig({
+// VITE_* variables through import.meta.env. The NEXT_PUBLIC_SUPABASE_* ones are
+// the public URL and key that Vercel's Supabase integration sets.
+export default defineConfig(({ mode }) => ({
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_SUPABASE_'],
   plugins: [
     react(),
-    lhdnNewsPlugin(),
+    apiPlugin(mode),
     VitePWA({
       // Ask before updating (components/PwaStatus.tsx): an automatic reload
       // could throw away a half-filled form.
@@ -78,4 +86,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

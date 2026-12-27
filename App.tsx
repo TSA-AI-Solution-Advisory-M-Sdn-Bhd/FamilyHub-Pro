@@ -12,6 +12,7 @@ import { EMPTY_INCOME, monthlyLines, monthlyTotals, targetOf } from './services/
 import { getRates, refreshRates } from './services/rates';
 import { useIncomeRates } from './hooks/useIncomeRates';
 import { supabase, toCamelCase } from './services/supabaseClient';
+import { AppUser, SESSION_RENEWED_EVENT, privateKey } from './services/session';
 import { browserLanguage, setLanguage, t, useLanguage } from './services/i18n';
 
 // Loaded on first visit; the service worker precaches them for offline use
@@ -47,7 +48,7 @@ const DEFAULT_PROFILE: UserProfile = {
   language: 'en'
 };
 
-const DEFAULT_SETTINGS: AppSettings = {
+export const DEFAULT_SETTINGS: AppSettings = {
   currency: 'CNY', language: browserLanguage(), aiProvider: 'gemini', aiApiKey: '', aiModel: 'gemini-2.5-flash'
 };
 
@@ -84,6 +85,7 @@ const useSyncedState = <T extends { id: string }>(
       };
       fetchData();
       window.addEventListener('online', fetchData);
+      window.addEventListener(SESSION_RENEWED_EVENT, fetchData);
 
       // Realtime Subscription
       const channel = supabase.channel(`public:${tableName}`)
@@ -107,6 +109,7 @@ const useSyncedState = <T extends { id: string }>(
 
       return () => {
           window.removeEventListener('online', fetchData);
+          window.removeEventListener(SESSION_RENEWED_EVENT, fetchData);
           supabase.removeChannel(channel);
       };
   }, [tableName]);
@@ -152,12 +155,16 @@ const useSyncedObject = <T extends { id: string }>(
         if (!supabase) return;
         const fetchData = async () => {
             if (!(await flushOutbox())) return;
-            const { data: dbData } = await supabase.from(tableName).select('*').eq('id', defaultValue.id).single();
+            const { data: dbData } = await supabase.from(tableName).select('*').eq('id', defaultValue.id).maybeSingle();
             if (dbData) setData(toCamelCase(dbData));
         };
         fetchData();
         window.addEventListener('online', fetchData);
-        return () => window.removeEventListener('online', fetchData);
+        window.addEventListener(SESSION_RENEWED_EVENT, fetchData);
+        return () => {
+            window.removeEventListener('online', fetchData);
+            window.removeEventListener(SESSION_RENEWED_EVENT, fetchData);
+        };
     }, [tableName]);
 
     const update = (item: T) => {
@@ -177,7 +184,8 @@ const useStickyState = <T,>(key: string, defaultValue: T): [T, React.Dispatch<Re
   return [value, setValue];
 };
 
-const App: React.FC = () => {
+/** The user is null when the app runs without a database, and so without a sign-in */
+const App: React.FC<{ user: AppUser | null }> = ({ user }) => {
   const [currentView, setCurrentView] = useHashView();
   const [aiContextMode, setAiContextMode] = useState<'financial' | 'counselor'>('financial');
   const [subscriptionTab, setSubscriptionTab] = useState<Subscription['category']>('family');
@@ -192,14 +200,14 @@ const App: React.FC = () => {
   
   const [meetingEntries, , , , removeMeetingEntry, saveMeetingEntry] = useSyncedState<MeetingEntry>('fh_meetings', 'meeting_entries', MOCK_MEETING_ENTRIES);
 
-  const [userProfile, updateUserProfile] = useSyncedObject<UserProfile>('fh_profile', 'profiles', DEFAULT_PROFILE);
+  const [userProfile, updateUserProfile] = useSyncedObject<UserProfile>('fh_profile', 'profiles', user ? { ...DEFAULT_PROFILE, id: user.id, name: user.name } : DEFAULT_PROFILE);
 
   // -- Local Only Settings --
   const [currentPropertyId, setCurrentPropertyId] = useStickyState<string>('fh_currentPropertyId', '1');
   const [appSettings, setAppSettings] = useStickyState<AppSettings>('fh_settings', DEFAULT_SETTINGS);
-  // Income and tax numbers are private, and the database has no sign-in, so they never leave this device
-  const [taxData, setTaxData] = useStickyState<TaxData>('fh_tax', { name: '', tin: '', returns: {} });
-  const [savedIncome, setIncome] = useStickyState<IncomeData>('fh_income', EMPTY_INCOME);
+  // Income and tax numbers are private, so they never leave this device
+  const [taxData, setTaxData] = useStickyState<TaxData>(privateKey('fh_tax', user), { name: '', tin: '', returns: {} });
+  const [savedIncome, setIncome] = useStickyState<IncomeData>(privateKey('fh_income', user), EMPTY_INCOME);
   const income = useMemo(() => ({ ...EMPTY_INCOME, ...savedIncome }), [savedIncome]);
   useIncomeRates(income.records, setIncome);
 
@@ -378,6 +386,7 @@ const App: React.FC = () => {
       case ViewState.ADMIN:
         return (
             <AdminFeature 
+                user={user}
                 properties={properties} 
                 contacts={contacts}
                 appSettings={appSettings}
