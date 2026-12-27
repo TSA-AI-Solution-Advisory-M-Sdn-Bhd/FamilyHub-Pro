@@ -2,39 +2,29 @@ import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import lhdnNews from './api/lhdn-news.js'
-import data from './api/data.js'
-import session from './api/session.js'
 import users from './api/users.js'
 
 // `npm run dev` and `npm run preview` answer /api/... like Vercel does
-const apiPlugin = (): Plugin => {
+const apiPlugin = (mode: string): Plugin => {
   const use = ({ middlewares }: { middlewares: Connect.Server }) => {
-    middlewares.use('/api/data', data)
+    // For api/users.js, which runs in this process. These never go into the bundle.
+    Object.assign(process.env, loadEnv(mode, process.cwd(), ['SUPABASE_', 'SETUP_CODE', 'VITE_SUPABASE_', 'NEXT_PUBLIC_SUPABASE_']))
     middlewares.use('/api/lhdn-news', lhdnNews)
-    middlewares.use('/api/session', session)
     middlewares.use('/api/users', users)
   }
-  return {
-    name: 'api',
-    config: (_, { mode }) => {
-      // For these functions, which run in this process
-      Object.assign(process.env, loadEnv(mode, process.cwd(), ['DATABASE_URL', 'SETUP_CODE']))
-      return { define: { __HAS_DATABASE__: JSON.stringify(!!process.env.DATABASE_URL) } }
-    },
-    configureServer: use,
-    configurePreviewServer: use,
-  }
+  return { name: 'api', configureServer: use, configurePreviewServer: use }
 }
 
 // `define: { 'process.env': process.env }` used to inline the ENTIRE build
 // environment into the public JS bundle — any server-side secret that happened
 // to be exported at build time shipped to every visitor. Vite already exposes
-// VITE_* variables through import.meta.env. Of the database, the bundle only
-// learns whether there is one.
-export default defineConfig({
+// VITE_* variables through import.meta.env. The NEXT_PUBLIC_SUPABASE_* ones are
+// the public URL and key that Vercel's Supabase integration sets.
+export default defineConfig(({ mode }) => ({
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_SUPABASE_'],
   plugins: [
     react(),
-    apiPlugin(),
+    apiPlugin(mode),
     VitePWA({
       // Ask before updating (components/PwaStatus.tsx): an automatic reload
       // could throw away a half-filled form.
@@ -65,8 +55,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html}'],
-        // Only fonts and decorative images are cached at runtime. Requests to
-        // api/ and to AI services always go to the network.
+        // Only fonts and decorative images are cached at runtime. Supabase and
+        // AI requests always go to the network.
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
@@ -96,4 +86,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

@@ -3,9 +3,9 @@ import ReactDOM from 'react-dom/client';
 import App, { DEFAULT_SETTINGS } from './App';
 import LoginPage from './features/LoginPage';
 import { browserLanguage, setLanguage } from './services/i18n';
-import { hasDatabase } from './services/server';
 import { useUser } from './services/session';
 import { loadLocal, saveLocal } from './services/storage';
+import { supabase } from './services/supabaseClient';
 import { AppSettings } from './types';
 import './index.css';
 
@@ -23,7 +23,7 @@ const Root: React.FC = () => {
     setLanguage(code).catch(error => console.error(error));
   };
 
-  if (hasDatabase && !user) return <LoginPage language={language} onChangeLanguage={changeLanguage} />;
+  if (supabase && !user) return <LoginPage language={language} onChangeLanguage={changeLanguage} />;
   return <App key={user?.id} user={user} />;
 };
 

@@ -5,13 +5,14 @@ import { BottomNav, Sidebar } from './components/Navigation';
 import PwaStatus from './components/PwaStatus';
 import Dashboard from './features/Dashboard';
 import { useHashView } from './hooks/useHashView';
-import { queueWrite, receiveTable } from './services/sync';
+import { flushOutbox, queueWrite } from './services/outbox';
 import { loadLocal, saveLocal } from './services/storage';
 import { ViewState, Property, Reminder, InventoryItem, Bill, Subscription, Contact, UserProfile, AppSettings, IncomeData, TaxData, MeetingEntry } from './types';
 import { EMPTY_INCOME, monthlyLines, monthlyTotals, targetOf } from './services/income';
 import { getRates, refreshRates } from './services/rates';
 import { useIncomeRates } from './hooks/useIncomeRates';
-import { AppUser, privateKey } from './services/session';
+import { supabase, toCamelCase } from './services/supabaseClient';
+import { AppUser, SESSION_RENEWED_EVENT, privateKey } from './services/session';
 import { browserLanguage, setLanguage, t, useLanguage } from './services/i18n';
 
 // Loaded on first visit; the service worker precaches them for offline use
@@ -52,7 +53,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 // --- Storage & Sync Helper ---
-// This hook manages LocalStorage (for speed/offline) AND the database (for sync)
+// This hook manages LocalStorage (for speed/offline) AND Supabase (for sync)
 const useSyncedState = <T extends { id: string }>(
     key: string, 
     tableName: string, 
@@ -67,8 +68,51 @@ const useSyncedState = <T extends { id: string }>(
     saveLocal(key, data);
   }, [key, data]);
 
-  // 3. Take over what the database has, on load and whenever someone else changes it
-  useEffect(() => receiveTable(tableName, setData), [tableName]);
+  // 3. Supabase Sync Logic
+  useEffect(() => {
+      if (!supabase) return;
+
+      // Fetch initial data from DB
+      const fetchData = async () => {
+          // Send offline changes first; until they are through, local data is newer
+          if (!(await flushOutbox())) return;
+          const { data: dbData, error } = await supabase.from(tableName).select('*');
+          if (!error && dbData) {
+              // Merge strategy: Server wins on load. 
+              // Convert Snake (DB) -> Camel (App)
+              setData(toCamelCase(dbData));
+          }
+      };
+      fetchData();
+      window.addEventListener('online', fetchData);
+      window.addEventListener(SESSION_RENEWED_EVENT, fetchData);
+
+      // Realtime Subscription
+      const channel = supabase.channel(`public:${tableName}`)
+          .on('postgres_changes', { event: '*', schema: 'public', table: tableName }, (payload) => {
+              if (payload.eventType === 'INSERT') {
+                  const newItem = toCamelCase(payload.new) as T;
+                  setData(prev => {
+                      if (prev.find(i => i.id === newItem.id)) return prev; // Avoid duplicates
+                      return [newItem, ...prev];
+                  });
+              }
+              if (payload.eventType === 'UPDATE') {
+                  const updatedItem = toCamelCase(payload.new) as T;
+                  setData(prev => prev.map(i => i.id === updatedItem.id ? updatedItem : i));
+              }
+              if (payload.eventType === 'DELETE') {
+                  setData(prev => prev.filter(i => i.id !== payload.old.id));
+              }
+          })
+          .subscribe();
+
+      return () => {
+          window.removeEventListener('online', fetchData);
+          window.removeEventListener(SESSION_RENEWED_EVENT, fetchData);
+          supabase.removeChannel(channel);
+      };
+  }, [tableName]);
 
   // 4. Action Wrappers (Update Local + Send to DB)
   const add = (item: T) => {
@@ -107,7 +151,21 @@ const useSyncedObject = <T extends { id: string }>(
         saveLocal(key, data);
     }, [key, data]);
 
-    useEffect(() => receiveTable(tableName, ([row]) => { if (row) setData(row); }), [tableName]);
+    useEffect(() => {
+        if (!supabase) return;
+        const fetchData = async () => {
+            if (!(await flushOutbox())) return;
+            const { data: dbData } = await supabase.from(tableName).select('*').eq('id', defaultValue.id).maybeSingle();
+            if (dbData) setData(toCamelCase(dbData));
+        };
+        fetchData();
+        window.addEventListener('online', fetchData);
+        window.addEventListener(SESSION_RENEWED_EVENT, fetchData);
+        return () => {
+            window.removeEventListener('online', fetchData);
+            window.removeEventListener(SESSION_RENEWED_EVENT, fetchData);
+        };
+    }, [tableName]);
 
     const update = (item: T) => {
         setData(item);
@@ -132,7 +190,7 @@ const App: React.FC<{ user: AppUser | null }> = ({ user }) => {
   const [aiContextMode, setAiContextMode] = useState<'financial' | 'counselor'>('financial');
   const [subscriptionTab, setSubscriptionTab] = useState<Subscription['category']>('family');
   
-  // -- State Management (Synced with the database) --
+  // -- State Management (Synced with Supabase) --
   const [properties, , addProperty, updateProperty, deleteProperty] = useSyncedState<Property>('fh_properties', 'properties', MOCK_PROPERTIES);
   const [reminders, setReminders, addReminder, updateReminder, removeReminder, saveReminder] = useSyncedState<Reminder>('fh_reminders', 'reminders', MOCK_REMINDERS);
   const [bills, setBills, addBill, updateBill, deleteBill] = useSyncedState<Bill>('fh_bills', 'bills', MOCK_BILLS);

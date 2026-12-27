@@ -447,12 +447,17 @@ server or build again.
 | Variable | Purpose |
 | --- | --- |
 | `VITE_GOOGLE_AI_KEY` | Default Gemini key for everyone who uses your site |
-| `DATABASE_URL` | Connection string of a Neon database, for sign-in and sync. Secret. |
-| `SETUP_CODE` | A random text that you choose, with at least 16 characters. Whoever creates the first account has to enter it. Secret. |
+| `VITE_SUPABASE_URL` | Supabase project URL, for sign-in and sync |
+| `VITE_SUPABASE_ANON_KEY` | Supabase anon or publishable key, for sign-in and sync |
+| `SUPABASE_SERVICE_ROLE_KEY` | Lets the server function `api/users.js` manage accounts. Secret. |
+| `SETUP_CODE` | A long random text that you choose. Whoever creates the first account has to enter it. Secret. |
+
+Vercel's Supabase integration sets `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, which work in place of
+the two `VITE_SUPABASE_*` values.
 
 > [!WARNING]
-> Every `VITE_*` value ends up in the public JavaScript, where any visitor can read it. Restrict the Gemini key to your
-> domain, and never give the connection string or the setup code such a name.
+> Every `VITE_*` and `NEXT_PUBLIC_SUPABASE_*` value ends up in the public JavaScript, where any visitor can read it.
+> Restrict the Gemini key to your domain, and never give the `service_role` key or the setup code such a name.
 
 ### AI key
 
@@ -461,26 +466,23 @@ model name. The key is saved, unencrypted, in that browser only.
 
 ### Sign-in and sync
 
-Connect a [Neon](https://neon.com) database to share data between devices. The free plan is enough for a family. Everyone
-then signs in with their name and a password. Changes made offline are sent when the connection returns.
+Connect a [Supabase](https://supabase.com) project to share data between devices. Everyone then signs in with their
+name and a password. Changes made offline are sent when the connection returns.
 
-1. Create a Neon project and copy its connection string.
-2. Set `DATABASE_URL` and `SETUP_CODE` in `.env.local` or in the settings of your host, then build the site.
-3. Open the site and create the first account with your setup code. This also creates the tables. The account is the admin.
-4. Add the rest of the family under **Admin > Sign-in accounts**.
+1. Create a Supabase project.
+2. Open its SQL editor and run [`supabase/schema.sql`](supabase/schema.sql).
+3. Set the four Supabase values from the table above, in `.env.local` or in the settings of your host.
+4. Open the site and create the first account with your setup code. It is the admin.
+5. Add the rest of the family under **Admin > Sign-in accounts**.
 
 How it works:
 
-- **Who can read the data.** The browser never talks to the database. It asks the functions in `api/`, which check who is
-  signed in every time. The connection string stays on the server.
-- **Passwords** are saved as salted hashes (scrypt), so nobody can read them. After 20 wrong attempts from one connection,
-  signing in there pauses for up to 15 minutes.
-- **Staying signed in.** A device stays signed in until nobody has opened the app on it for 90 days. A new password signs
-  that person out everywhere else, and a removed account loses access at once.
+- **Who can read the data.** The database only answers people with an account in the app. The public key alone shows
+  nothing, and neither does signing up with Supabase directly.
+- **Passwords** are kept by Supabase Auth, which stores them hashed and limits the number of attempts. The app turns a
+  name into an internal address ending in `@users.familyhub.internal`, because Supabase needs one. No mail is sent to it.
 - **Names** can be in any language, and capitals make no difference when signing in. Each name can be used once. When an
   admin changes a name, that person signs in with the new one.
-- **Changes by others** appear within about 15 seconds while the app is open. After 10 minutes without a touch or key
-  press it stops asking, so that a free database can rest, and continues when you come back.
 - **What is shared.** Everyone who signs in can see and change the homes, calendar, bills, subscriptions, inventory, family
   members and meetings. The profile, with its monthly income and target, is only for its owner.
 - **What stays on the device.** Settings, AI keys, income records and income tax. Income and tax are kept apart for each
@@ -491,6 +493,15 @@ How it works:
 > The first time a browser connects, the data in the database replaces what that browser had saved. There is no import
 > tool, so connect before you add anything.
 
+<details>
+<summary>Already connected before there was a sign-in?</summary>
+
+Run `supabase/schema.sql` once more. It keeps your data, adds the missing tables, and closes the database to anyone who is
+not signed in. Then continue with step 3. Profiles are now separate for each person, so enter your name and monthly income
+again.
+
+</details>
+
 ## Deploy
 
 Run `npm run build` and upload `dist/` to any static host. The site must use HTTPS and sit at the root of
@@ -498,17 +509,17 @@ its domain, such as `https://family.example.com/`. No rewrite rules are needed.
 
 Two parts need server functions, which Vercel runs from the `api/` folder by itself:
 
-- Sign-in and sync. Without the functions, build the site without `DATABASE_URL`. It then runs on each device alone.
+- `api/users.js` manages the accounts. Without it, people can sign in, but nobody can add an account.
 - `api/lhdn-news.js` reads LHDN's news, because LHDN's site does not let other sites read it from the browser. Without it,
   the page links to LHDN's news instead.
 
 To deploy from your computer to Vercel, without connecting a Git repository:
 
 1. Run `npx vercel link` in this folder, create a project, and choose not to connect a repository.
-2. In the project on vercel.com, open **Storage** and create a Neon database. This sets `DATABASE_URL`.
+2. In the project on vercel.com, open **Storage** and create a Supabase database. This sets the Supabase values.
 3. Add `SETUP_CODE` under **Settings > Environment Variables**.
-4. Run `npx vercel --prod`.
-5. Open the site and create the first account.
+4. Run `supabase/schema.sql` in the SQL editor of the new database.
+5. Run `npx vercel --prod`.
 
 ## Privacy
 
@@ -517,9 +528,9 @@ There is no tracking and no FamilyHub server. The app does contact these service
 | Service | When | What it receives |
 | --- | --- | --- |
 | Google Gemini or OpenAI | When you use an AI feature | Your messages, photos and scanned files. The Financial helper also sends your bills, subscriptions, name, income and target. The tax assistant sends the figures and receipts on your form, bills and subscriptions, but not your name, tax number, business details or the names of employers and customers. The family meeting sends answers, goals and totals, with the names of family members replaced. |
-| Neon | Only if you connect it | Names and hashed passwords for signing in, and all data except settings, AI keys, income records and income tax. The profile includes your total monthly income and target. |
+| Supabase | Only if you connect it | Names and passwords for signing in, and all data except settings, AI keys, income records and income tax. The profile includes your total monthly income and target. |
 | api.frankfurter.dev | When something is in another currency, or when you open Admin or Income Tax | Currency codes and dates, never amounts |
-| Your own host | When you open the LHDN tab, and all the time if you connect a database | A request for the latest news, which the server function fetches from hasil.gov.my. With a database, everything that goes to and from Neon, and the password when you sign in. |
+| Your own host | When you open the LHDN tab, the sign-in page or change an account | A request for the latest news, which the server function fetches from hasil.gov.my. For accounts, the name and password. |
 | ui-avatars.com | When family members are shown | The name shown on each avatar |
 | Google Fonts and Unsplash | When the app loads | A normal request for a font or the sample home photo |
 
@@ -541,7 +552,8 @@ the browser's site data deletes everything that is not synced.
 - The name and role of a family member cannot be changed. Remove the person and add them again.
 - Renewal dates of subscriptions do not move forward by themselves.
 - Personal bills and subscriptions, and items in your own room, are listed apart, but everyone who signs in can see them.
-- People cannot change their own password. An admin sets a new one.
+- People cannot change their own password. An admin sets a new one, which also signs that person out on other devices
+  within an hour.
 - Without a database there is no sign-in, and anyone who can open the browser can open the app.
 - LHDN's announcements appear in the language LHDN wrote them in.
 - New bills and reminders use the UTC date by default, which can be a day off from yours.
@@ -550,16 +562,17 @@ the browser's site data deletes everything that is not synced.
 ## Built with
 
 React 18, TypeScript, Vite, Tailwind CSS, Recharts, Workbox (through `vite-plugin-pwa`), and optionally
-Neon, Gemini and OpenAI.
+Supabase, Gemini and OpenAI.
 
 ```text
 App.tsx       App shell, data and sync
 features/     One file per page
 components/   Navigation, dialogs, personal assistant, and the parts of the income, tax and meeting pages
-api/          Server functions for sign-in, accounts, data and LHDN news, and the database tables
+api/          Server functions for accounts and LHDN news
 hooks/        Page addresses, install prompt, online status, exchange rates for income
 locales/      Chinese and Malay texts
-services/     Storage, sync, sign-in, AI, PDF, languages, exchange rates, and the income, tax and
+supabase/     Database script
+services/     Storage, offline queue, sign-in, Supabase, AI, PDF, languages, exchange rates, and the income, tax and
               meeting logic
 public/       App icons
 ```
