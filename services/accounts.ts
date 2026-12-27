@@ -3,8 +3,7 @@ import { AppUser } from './session';
 import { Text } from './i18n';
 
 const PROBLEMS: Record<string, Text> = {
-  'taken': 'This user ID is already in use.',
-  'bad-user-id': 'Use 3 to 32 letters or numbers for the user ID. Dots, dashes and underscores can go in between.',
+  'taken': 'Someone already signs in with this name. Choose another one.',
   'bad-name': 'Enter a name of up to 60 characters.',
   'weak-password': 'Use a password with at least 8 characters.',
   'wrong-code': 'The setup code is wrong.',
@@ -34,7 +33,6 @@ const send = async (method: string, body: object): Promise<Text | null> => {
 };
 
 export interface AccountDraft {
-  userId: string;
   name: string;
   password: string;
   role: AppUser['role'];
@@ -47,7 +45,7 @@ export const createFirstAdmin = (setupCode: string, draft: Omit<AccountDraft, 'r
 
 /** Null when the list cannot be loaded */
 export const listAccounts = async (): Promise<AppUser[] | null> => {
-  const { data, error } = await supabase!.from('app_users').select('id, user_id, name, role').order('created_at');
+  const { data, error } = await supabase!.from('app_users').select('id, name, role').order('created_at');
   return error ? null : toCamelCase(data);
 };
 

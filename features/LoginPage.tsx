@@ -3,6 +3,7 @@ import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import LanguageSelect from '../components/LanguageSelect';
 import { createFirstAdmin, needsSetup } from '../services/accounts';
 import { signIn } from '../services/session';
+import { MAX_NAME } from '../services/signInName.js';
 import { Text, t, useLanguage } from '../services/i18n';
 
 interface LoginPageProps {
@@ -13,13 +14,12 @@ interface LoginPageProps {
 const FIELD = 'w-full glass-field p-3 rounded-xl';
 const LABEL = 'block text-xs font-medium text-slate-600 mb-1';
 
-/** Signs people in with a user ID. On a new site, it creates the first admin account. */
+/** Signs people in with their name. On a new site, it creates the first admin account. */
 const LoginPage: React.FC<LoginPageProps> = ({ language, onChangeLanguage }) => {
   useLanguage();
   const [isSetup, setIsSetup] = useState(false);
   const [setupCode, setSetupCode] = useState('');
   const [name, setName] = useState('');
-  const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordShown, setIsPasswordShown] = useState(false);
   const [isWorking, setIsWorking] = useState(false);
@@ -31,10 +31,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ language, onChangeLanguage }) => 
     event.preventDefault();
     setIsWorking(true);
     setProblem(null);
-    let failure = isSetup ? await createFirstAdmin(setupCode, { userId, name, password }) : null;
+    let failure = isSetup ? await createFirstAdmin(setupCode, { name, password }) : null;
     if (!failure) {
       setIsSetup(false);
-      failure = await signIn(userId, password); // On success, the app takes the place of this page
+      failure = await signIn(name, password); // On success, the app takes the place of this page
     }
     setProblem(failure);
     setIsWorking(false);
@@ -57,20 +57,15 @@ const LoginPage: React.FC<LoginPageProps> = ({ language, onChangeLanguage }) => 
 
           <form onSubmit={handleSubmit} className="space-y-4 mt-6">
             {isSetup && (
-              <>
-                <div>
-                  <label htmlFor="setup-code" className={LABEL}>{t('Setup code')}</label>
-                  <input id="setup-code" type="text" required autoComplete="off" autoCapitalize="none" spellCheck={false} value={setupCode} onChange={event => setSetupCode(event.target.value)} className={FIELD} />
-                </div>
-                <div>
-                  <label htmlFor="name" className={LABEL}>{t('Name')}</label>
-                  <input id="name" type="text" required maxLength={60} autoComplete="name" value={name} onChange={event => setName(event.target.value)} className={FIELD} />
-                </div>
-              </>
+              <div>
+                <label htmlFor="setup-code" className={LABEL}>{t('Setup code')}</label>
+                <input id="setup-code" type="text" required autoComplete="off" autoCapitalize="none" spellCheck={false} value={setupCode} onChange={event => setSetupCode(event.target.value)} className={FIELD} />
+              </div>
             )}
             <div>
-              <label htmlFor="user-id" className={LABEL}>{t('User ID')}</label>
-              <input id="user-id" type="text" required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={userId} onChange={event => setUserId(event.target.value)} className={FIELD} />
+              <label htmlFor="name" className={LABEL}>{t('Name')}</label>
+              <input id="name" type="text" required maxLength={MAX_NAME} autoComplete="username" autoCapitalize="words" autoCorrect="off" spellCheck={false} value={name} onChange={event => setName(event.target.value)} className={FIELD} />
+              {isSetup && <p className="text-xs text-slate-600 mt-1">{t('Used to sign in')}</p>}
             </div>
             <div>
               <label htmlFor="password" className={LABEL}>{t('Password')}</label>

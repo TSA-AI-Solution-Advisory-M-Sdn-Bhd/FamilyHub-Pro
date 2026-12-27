@@ -3,14 +3,13 @@ import { AUTH_KEY, supabase, toCamelCase } from './supabaseClient';
 import { flushOutbox, hasUnsentWrites } from './outbox';
 import { loadLocal, saveLocal } from './storage';
 import { Text, t } from './i18n';
-import { emailOf } from './userId.js';
+import { emailOf } from './signInName.js';
 
 // Signing in is only possible with a database. Without one, the app runs on
 // this device alone and has nobody to tell apart.
 export interface AppUser {
   id: string;
-  userId: string;
-  name: string;
+  name: string; // Also what the person signs in with
   role: 'admin' | 'member';
 }
 
@@ -56,19 +55,19 @@ const prepareDevice = (id: string) => {
   });
 };
 
-const findUser = (id: string) => supabase!.from('app_users').select('id, user_id, name, role').eq('id', id).maybeSingle();
+const findUser = (id: string) => supabase!.from('app_users').select('id, name, role').eq('id', id).maybeSingle();
 
 /** Returns what went wrong, or null */
-export const signIn = async (userId: string, password: string): Promise<Text | null> => {
-  const { data, error } = await supabase!.auth.signInWithPassword({ email: emailOf(userId), password });
+export const signIn = async (name: string, password: string): Promise<Text | null> => {
+  const { data, error } = await supabase!.auth.signInWithPassword({ email: await emailOf(name), password });
   if (error) {
     if (error.status === 429) return 'Too many attempts. Wait a few minutes, then try again.';
-    return error.status === 400 ? 'The user ID or password is wrong.' : 'The sign-in service cannot be reached. Check your connection and try again.';
+    return error.status === 400 ? 'The name or password is wrong.' : 'The sign-in service cannot be reached. Check your connection and try again.';
   }
   const { data: found, error: failure } = await findUser(data.user.id);
   if (!found) {
     await supabase!.auth.signOut({ scope: 'local' });
-    return failure ? 'The sign-in service cannot be reached. Check your connection and try again.' : 'The user ID or password is wrong.';
+    return failure ? 'The sign-in service cannot be reached. Check your connection and try again.' : 'The name or password is wrong.';
   }
   prepareDevice(found.id);
   setUser(toCamelCase(found));

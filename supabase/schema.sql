@@ -37,12 +37,11 @@ create table if not exists meeting_entries (
 -- Who may sign in. Supabase Auth keeps the passwords. Only api/users.js writes here.
 create table if not exists app_users (
   id uuid primary key references auth.users (id) on delete cascade,
-  user_id text not null,
-  name text not null,
+  name text not null, -- Also what the person signs in with
   role text not null default 'member' check (role in ('admin', 'member')),
   created_at timestamptz not null default now()
 );
-create unique index if not exists app_users_user_id on app_users (lower(user_id));
+create unique index if not exists app_users_name on app_users (lower(name));
 
 -- Being signed in is not enough, because a Supabase project can accept sign-ups from
 -- anyone. Only people listed in app_users get in, and removing them works at once.

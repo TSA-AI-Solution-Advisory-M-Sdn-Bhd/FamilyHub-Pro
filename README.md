@@ -8,7 +8,7 @@ and open source, with no paid plans.
 ![Home page with today's reminders and unpaid bills](docs/screenshots/home.jpg)
 
 - **Yours alone.** Data stays in your browser unless you connect your own database. With a database, everyone signs in
-  with a user ID and password from the family's admin. No email address is needed.
+  with their name and a password from the family's admin. No email address is needed.
 - **Works offline.** After your first visit, every page opens without a connection.
 - **Your languages and currencies.** Switch between English, Simplified Chinese and Malay at any time, and
   keep each amount in its own currency.
@@ -386,7 +386,7 @@ A preview of the family chat screen. Messages are not sent to anyone yet: see
 - **Family members.** Add a spouse, parent, child or other relative by email address. The part before the @ becomes
   the name, which you can then choose in the calendar and the family meeting. After you remove someone, reminders and
   meeting notes keep the name.
-- **Sign-in accounts**, once a database is connected. An admin adds an account with a user ID, name and password, and can
+- **Sign-in accounts**, once a database is connected. An admin adds an account with a name and password, and can
   later change the name, role or password, or remove it. Removing an account ends its access at once.
 - **Currency** for all totals, and today's rates of the most common ones.
 - **Language**, also available in the sidebar and on My Profile.
@@ -466,8 +466,8 @@ model name. The key is saved, unencrypted, in that browser only.
 
 ### Sign-in and sync
 
-Connect a [Supabase](https://supabase.com) project to share data between devices. Everyone then signs in with a user ID
-and password. Changes made offline are sent when the connection returns.
+Connect a [Supabase](https://supabase.com) project to share data between devices. Everyone then signs in with their
+name and a password. Changes made offline are sent when the connection returns.
 
 1. Create a Supabase project.
 2. Open its SQL editor and run [`supabase/schema.sql`](supabase/schema.sql).
@@ -479,8 +479,10 @@ How it works:
 
 - **Who can read the data.** The database only answers people with an account in the app. The public key alone shows
   nothing, and neither does signing up with Supabase directly.
-- **Passwords** are kept by Supabase Auth, which stores them hashed and limits the number of attempts. The app turns a user
-  ID into an internal address ending in `@users.familyhub.internal`, because Supabase needs one. No mail is sent to it.
+- **Passwords** are kept by Supabase Auth, which stores them hashed and limits the number of attempts. The app turns a
+  name into an internal address ending in `@users.familyhub.internal`, because Supabase needs one. No mail is sent to it.
+- **Names** can be in any language, and capitals make no difference when signing in. Each name can be used once. When an
+  admin changes a name, that person signs in with the new one.
 - **What is shared.** Everyone who signs in can see and change the homes, calendar, bills, subscriptions, inventory, family
   members and meetings. The profile, with its monthly income and target, is only for its owner.
 - **What stays on the device.** Settings, AI keys, income records and income tax. Income and tax are kept apart for each
@@ -526,9 +528,9 @@ There is no tracking and no FamilyHub server. The app does contact these service
 | Service | When | What it receives |
 | --- | --- | --- |
 | Google Gemini or OpenAI | When you use an AI feature | Your messages, photos and scanned files. The Financial helper also sends your bills, subscriptions, name, income and target. The tax assistant sends the figures and receipts on your form, bills and subscriptions, but not your name, tax number, business details or the names of employers and customers. The family meeting sends answers, goals and totals, with the names of family members replaced. |
-| Supabase | Only if you connect it | User IDs, names and passwords for signing in, and all data except settings, AI keys, income records and income tax. The profile includes your total monthly income and target. |
+| Supabase | Only if you connect it | Names and passwords for signing in, and all data except settings, AI keys, income records and income tax. The profile includes your total monthly income and target. |
 | api.frankfurter.dev | When something is in another currency, or when you open Admin or Income Tax | Currency codes and dates, never amounts |
-| Your own host | When you open the LHDN tab, the sign-in page or change an account | A request for the latest news, which the server function fetches from hasil.gov.my. For accounts, the user ID, name and password. |
+| Your own host | When you open the LHDN tab, the sign-in page or change an account | A request for the latest news, which the server function fetches from hasil.gov.my. For accounts, the name and password. |
 | ui-avatars.com | When family members are shown | The name shown on each avatar |
 | Google Fonts and Unsplash | When the app loads | A normal request for a font or the sample home photo |
 

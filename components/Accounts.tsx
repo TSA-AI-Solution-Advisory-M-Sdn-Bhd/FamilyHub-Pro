@@ -3,10 +3,11 @@ import { ChevronRight, KeyRound, Loader2, Trash2 } from 'lucide-react';
 import Modal from './Modal';
 import { AccountDraft, addAccount, listAccounts, removeAccount, updateAccount } from '../services/accounts';
 import { AppUser } from '../services/session';
+import { MAX_NAME } from '../services/signInName.js';
 import { Text, t } from '../services/i18n';
 
 const ROLES: Record<AppUser['role'], Text> = { admin: 'Admin', member: 'Member' };
-const EMPTY: AccountDraft = { userId: '', name: '', password: '', role: 'member' };
+const EMPTY: AccountDraft = { name: '', password: '', role: 'member' };
 
 /** Who can sign in. Only admins see this. */
 const Accounts: React.FC<{ user: AppUser }> = ({ user }) => {
@@ -23,7 +24,7 @@ const Accounts: React.FC<{ user: AppUser }> = ({ user }) => {
 
   const open = (account?: AppUser) => {
     setEditingId(account?.id ?? null);
-    setDraft(account ? { userId: account.userId, name: account.name, password: '', role: account.role } : EMPTY);
+    setDraft(account ? { name: account.name, password: '', role: account.role } : EMPTY);
     setProblem(null);
     setIsModalOpen(true);
   };
@@ -45,7 +46,8 @@ const Accounts: React.FC<{ user: AppUser }> = ({ user }) => {
   };
 
   const handleDelete = () => {
-    if (editingId && window.confirm(t('Remove the account {userId}? This person can no longer sign in. What they added stays.', { userId: draft.userId }))) {
+    const name = accounts?.find(account => account.id === editingId)?.name ?? '';
+    if (editingId && window.confirm(t('Remove the account {name}? This person can no longer sign in. What they added stays.', { name }))) {
       void run(removeAccount(editingId));
     }
   };
@@ -63,11 +65,8 @@ const Accounts: React.FC<{ user: AppUser }> = ({ user }) => {
       <div className="space-y-3">
         {accounts?.map(account => (
           <div key={account.id} onClick={() => open(account)} className="glass p-4 rounded-2xl flex items-center gap-3 cursor-pointer hover:bg-white/70 transition-colors">
-            <div className="flex-1 min-w-0">
-              {/* A button for the keyboard. The click is handled by the card. */}
-              <h4 className="font-bold text-slate-800 text-sm truncate"><button className="text-left">{account.userId}</button></h4>
-              <p className="text-xs text-slate-600 mt-0.5 truncate">{account.name}</p>
-            </div>
+            {/* A button for the keyboard. The click is handled by the card. */}
+            <h4 className="flex-1 min-w-0 font-bold text-slate-800 text-sm truncate"><button className="text-left">{account.name}</button></h4>
             <span className="shrink-0 text-[10px] glass-inset text-slate-600 px-2 py-1 rounded-md">{t(ROLES[account.role])}</span>
             <ChevronRight size={16} className="shrink-0 text-slate-500" />
           </div>
@@ -77,25 +76,21 @@ const Accounts: React.FC<{ user: AppUser }> = ({ user }) => {
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? t('Edit Account') : t('Add Account')}>
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label htmlFor="account-user-id" className="block text-xs font-medium text-slate-600 mb-1">{t('User ID')}</label>
+            <label htmlFor="account-name" className="block text-xs font-medium text-slate-600 mb-1">{t('Name')}</label>
             <input
-              id="account-user-id"
+              id="account-name"
               type="text"
               required
-              readOnly={!!editingId}
+              maxLength={MAX_NAME}
               autoComplete="off"
-              autoCapitalize="none"
+              autoCapitalize="words"
               autoCorrect="off"
               spellCheck={false}
-              value={draft.userId}
-              onChange={event => setDraft({ ...draft, userId: event.target.value })}
-              className={`w-full p-3 rounded-xl ${editingId ? 'glass-inset text-slate-600' : 'glass-field'}`}
-              placeholder={t('e.g. mia')}
+              value={draft.name}
+              onChange={event => setDraft({ ...draft, name: event.target.value })}
+              className="w-full glass-field p-3 rounded-xl"
             />
-          </div>
-          <div>
-            <label htmlFor="account-name" className="block text-xs font-medium text-slate-600 mb-1">{t('Name')}</label>
-            <input id="account-name" type="text" required maxLength={60} autoComplete="off" value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} className="w-full glass-field p-3 rounded-xl" />
+            <p className="text-xs text-slate-600 mt-1">{editingId ? t('Used to sign in. After a change, only the new name works.') : t('Used to sign in')}</p>
           </div>
           <div>
             <label htmlFor="account-password" className="block text-xs font-medium text-slate-600 mb-1">{editingId ? t('New password') : t('Password')}</label>
