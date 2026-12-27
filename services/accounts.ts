@@ -1,4 +1,4 @@
-import { supabase, toCamelCase } from './supabaseClient';
+import { callServer } from './server';
 import { AppUser } from './session';
 import { Text } from './i18n';
 
@@ -17,19 +17,8 @@ const UNREACHABLE: Text = 'The accounts cannot be reached. Check your connection
 
 /** Sends a change to api/users.js. Returns what went wrong, or null. */
 const send = async (method: string, body: object): Promise<Text | null> => {
-  try {
-    const { data: { session } } = await supabase!.auth.getSession();
-    const response = await fetch('/api/users', {
-      method,
-      headers: { 'Content-Type': 'application/json', ...(session && { Authorization: `Bearer ${session.access_token}` }) },
-      body: JSON.stringify(body),
-    });
-    if (response.ok) return null;
-    return PROBLEMS[(await response.json()).error] ?? UNREACHABLE;
-  } catch (error) {
-    console.error('Accounts:', error);
-    return UNREACHABLE;
-  }
+  const { error } = await callServer('/api/users', method, body);
+  return error ? PROBLEMS[error] ?? UNREACHABLE : null;
 };
 
 export interface AccountDraft {
@@ -44,17 +33,8 @@ export const removeAccount = (id: string) => send('DELETE', { id });
 export const createFirstAdmin = (setupCode: string, draft: Omit<AccountDraft, 'role'>) => send('POST', { ...draft, setupCode });
 
 /** Null when the list cannot be loaded */
-export const listAccounts = async (): Promise<AppUser[] | null> => {
-  const { data, error } = await supabase!.from('app_users').select('id, name, role').order('created_at');
-  return error ? null : toCamelCase(data);
-};
+export const listAccounts = async (): Promise<AppUser[] | null> =>
+  (await callServer<{ accounts: AppUser[] }>('/api/users')).data?.accounts ?? null;
 
 /** True while nobody can sign in yet */
-export const needsSetup = async (): Promise<boolean> => {
-  try {
-    const response = await fetch('/api/users');
-    return response.ok && (await response.json()).setup === true;
-  } catch {
-    return false;
-  }
-};
+export const needsSetup = async () => (await callServer<{ setup: boolean }>('/api/session')).data?.setup === true;

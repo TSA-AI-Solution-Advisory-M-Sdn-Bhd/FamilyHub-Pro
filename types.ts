@@ -129,7 +129,7 @@ export interface MeetingEntry {
   status: 'open' | 'partly' | 'done' | 'dropped';
 }
 
-// --- Income records (kept on this device, never sent to Supabase) ---
+// --- Income records (kept on this device, never sent to the database) ---
 export type IncomeKind =
   | 'salary' // One payslip
   | 'ea' // The whole year from one employer
@@ -184,7 +184,7 @@ export interface IncomeData {
   records: IncomeRecord[];
 }
 
-// --- Malaysian income tax (kept on this device, never sent to Supabase) ---
+// --- Malaysian income tax (kept on this device, never sent to the database) ---
 /** Form BE: no business. Form B: has a business. */
 export type TaxFormType = 'BE' | 'B';
 

@@ -1,9 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { AUTH_KEY, supabase, toCamelCase } from './supabaseClient';
-import { flushOutbox, hasUnsentWrites } from './outbox';
+import { TOKEN_KEY, callServer, getToken, hasDatabase, whenSignedOut } from './server';
+import { flushOutbox, hasUnsentWrites } from './sync';
 import { loadLocal, saveLocal } from './storage';
 import { Text, t } from './i18n';
-import { emailOf } from './signInName.js';
 
 // Signing in is only possible with a database. Without one, the app runs on
 // this device alone and has nobody to tell apart.
@@ -13,9 +12,6 @@ export interface AppUser {
   role: 'admin' | 'member';
 }
 
-/** The sign-in was renewed, so waiting changes can be sent */
-export const SESSION_RENEWED_EVENT = 'familyhub:session-renewed';
-
 const USER_KEY = 'fh_user'; // Kept here so the app also opens offline
 const OWNER_KEY = 'fh_owner'; // Whose copy of the family's data is on this device
 const FAMILY_KEYS = ['fh_properties', 'fh_reminders', 'fh_bills', 'fh_subscriptions', 'fh_inventory', 'fh_contacts', 'fh_meetings', 'fh_profile', 'fh_currentPropertyId', 'fh_outbox'];
@@ -24,7 +20,7 @@ const PRIVATE_KEYS = ['fh_tax', 'fh_income'];
 /** Income and tax stay on this device, apart for each person who signs in */
 export const privateKey = (key: string, user: AppUser | null) => (user ? `${key}:${user.id}` : key);
 
-let user: AppUser | null = supabase ? loadLocal<AppUser | null>(USER_KEY, null) : null;
+let user: AppUser | null = hasDatabase ? loadLocal<AppUser | null>(USER_KEY, null) : null;
 const listeners = new Set<() => void>();
 const setUser = (next: AppUser | null) => {
   user = next;
@@ -55,66 +51,54 @@ const prepareDevice = (id: string) => {
   });
 };
 
-const findUser = (id: string) => supabase!.from('app_users').select('id, name, role').eq('id', id).maybeSingle();
+const PROBLEMS: Record<string, Text> = {
+  'wrong-password': 'The name or password is wrong.',
+  'too-many': 'Too many attempts. Wait a few minutes, then try again.',
+};
 
 /** Returns what went wrong, or null */
 export const signIn = async (name: string, password: string): Promise<Text | null> => {
-  const { data, error } = await supabase!.auth.signInWithPassword({ email: await emailOf(name), password });
-  if (error) {
-    if (error.status === 429) return 'Too many attempts. Wait a few minutes, then try again.';
-    return error.status === 400 ? 'The name or password is wrong.' : 'The sign-in service cannot be reached. Check your connection and try again.';
-  }
-  const { data: found, error: failure } = await findUser(data.user.id);
-  if (!found) {
-    await supabase!.auth.signOut({ scope: 'local' });
-    return failure ? 'The sign-in service cannot be reached. Check your connection and try again.' : 'The name or password is wrong.';
-  }
-  prepareDevice(found.id);
-  setUser(toCamelCase(found));
+  const { data, error } = await callServer<{ token: string; user: AppUser }>('/api/session', 'POST', { name, password });
+  if (!data) return PROBLEMS[error!] ?? 'The sign-in service cannot be reached. Check your connection and try again.';
+  prepareDevice(data.user.id);
+  saveLocal(TOKEN_KEY, data.token);
+  setUser(data.user);
   return null;
 };
 
 const leave = () => {
   removeFamilyData();
+  window.localStorage.removeItem(TOKEN_KEY);
   setUser(null);
   window.location.hash = '';
   window.location.reload(); // Nothing of the last person stays in memory
 };
 
-/** Supabase retries for half a minute when it is out of reach. Signing out should not take that long. */
+/** Signing out should not take long, also with a bad connection */
 const briefly = (work: () => Promise<unknown>) =>
   navigator.onLine ? Promise.race([work(), new Promise(resolve => setTimeout(resolve, 4000))]) : Promise.resolve();
 
 export const signOut = async () => {
   await briefly(flushOutbox);
   if (hasUnsentWrites() && !window.confirm(t('Some changes have not reached the database yet and will be lost. Sign out anyway?'))) return;
-  await briefly(() => supabase!.auth.signOut({ scope: 'local' }));
-  window.localStorage.removeItem(AUTH_KEY);
+  await briefly(() => callServer('/api/session', 'DELETE'));
   leave();
 };
 
 /** Notices a new name or role, and an account that was removed */
 const checkUser = async () => {
   if (!user) return;
-  const { data: { session }, error } = await supabase!.auth.getSession();
-  if (!session) {
-    if (!error) setUser(null); // With an error, the server was only out of reach
-    return;
-  }
-  const { data: found, error: failure } = await findUser(session.user.id);
-  if (failure) return;
-  if (found) setUser(toCamelCase(found));
-  else {
-    await supabase!.auth.signOut({ scope: 'local' });
-    leave();
-  }
+  if (!getToken()) return setUser(null);
+  const { data } = await callServer<{ user: AppUser }>('/api/session');
+  if (data && user) setUser(data.user);
 };
 
-if (supabase) {
-  supabase.auth.onAuthStateChange(event => {
-    // Supabase must not be called from in here, so both wait until it is done
-    if (event === 'SIGNED_OUT') setTimeout(() => user && setUser(null));
-    if (event === 'TOKEN_REFRESHED') setTimeout(() => { window.dispatchEvent(new Event(SESSION_RENEWED_EVENT)); void checkUser(); });
+if (hasDatabase) {
+  whenSignedOut(error => {
+    if (error === 'removed') return leave();
+    // The sign-in ran out or the password changed. The data stays for when the same person signs in again.
+    window.localStorage.removeItem(TOKEN_KEY);
+    setUser(null);
   });
   window.addEventListener('online', () => void checkUser());
   void checkUser();
