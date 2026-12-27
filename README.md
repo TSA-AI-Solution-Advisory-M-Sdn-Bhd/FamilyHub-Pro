@@ -21,83 +21,172 @@ and open source, with no paid plans.
 
 All names and amounts in the screenshots are made up.
 
+| Page | What you can do | With an AI key |
+| --- | --- | --- |
+| [Home](#home) | See today's reminders and unpaid bills, and switch between homes | Ask the personal assistant to add a bill or reminder |
+| [Calendar](#calendar) | Plan by month, with categories and family members | |
+| [Bills](#bills) | Track family and personal bills, with photos and a chart | Read a bill from a photo |
+| [Subscriptions](#subscriptions) | See what monthly and yearly services cost each month | |
+| [My Profile](#my-profile-income-and-target) | Record income and a spending target in any currency | Read payslips, EA forms, invoices and budgets |
+| [Family Meeting](#family-meeting) | Look back on the year and plan the next one | Draft a summary, suggest questions and goals |
+| [Income Tax](#income-tax-malaysia) | Prepare Form BE or Form B, and plan CP500 and CP204 | Fill in the form from documents, answer questions |
+| [Inventory](#inventory) | Find what you own and where it is kept | |
+| [AI Helper](#ai-helper) | Needs an AI key | Talk about money or personal matters |
+| [Chat](#chat) | Preview only | |
+| [Admin](#admin) | Manage homes, family members, currency and AI | |
+
+The whole app works in [three languages](#languages) and with [32 currencies](#currencies-and-exchange-rates). You can
+[install it and use it offline](#install-offline-use-and-devices).
+
 ### Home
 
-The first screen shows the number of unpaid family bills and today's reminders for the selected home.
-Switch homes from the menu at the top. The calendar, inventory and family bills follow your choice. On a
-phone, the globe beside it changes the language.
+- **Switch homes** from the menu at the top. The calendar, inventory and family bills follow your choice.
+- **Today's reminders** for that home, in order of time, until you tick them off in the calendar.
+- **Unpaid family bills**, counted for that home.
+- **Shortcuts** to Bills, Subscriptions, Family Meeting, Income Tax, My Profile and Admin.
+- **Language** button at the top on a phone. On a computer it is in the sidebar.
 
-The round button in the corner opens the personal assistant. Type, speak or send a photo, and it adds a
-bill or reminder for you. This needs an AI key.
+#### Personal assistant
+
+The round button on Home and My Profile opens a small assistant. It needs an AI key.
+
+- Type, speak or send a photo, such as "Dentist for Mia on Friday at 3" or a picture of a bill.
+- It adds a family bill or a reminder to the selected home right away, then says what it added.
+- Without a date or time in your message, it uses today and 9:00.
 
 ### Calendar
 
 ![Calendar page with a month view and a list of reminders](docs/screenshots/calendar.jpg)
 
-- Tap a day to add a reminder with a time, category and family member.
-- Categories have their own colours, so medical visits and tutoring stand out.
-- Tick a reminder when it is done.
+- Move between months. Days with reminders have a dot: red for medical, blue for tutoring, grey for the rest.
+- Tap a day, or the round button, to add a reminder.
+- Each reminder has a title, date, time and one of five categories: Medical, Tutoring, Lifestyle, Work or Other.
+- Assign it to a family member or to everyone.
+- Mark it as daily, weekly or monthly. This is only a label for now: see [Known limitations](#known-limitations).
+- The list beside the calendar shows the whole month. Tick a reminder when it is done, and again to undo that.
+- Bills, tax instalments, meeting goals and check-ins can add their own dates here.
 
 ### Bills
 
 ![Bills page with a monthly chart, pending bills and history](docs/screenshots/bills.jpg)
 
-- Keep family and personal bills apart.
-- Add a bill by hand, with an optional photo of the receipt and a calendar reminder on its due date.
-- **Scan Bill** reads the type, amount, currency and due date from a photo, for you to check before
-  saving. This needs an AI key.
-- Upcoming subscriptions appear next to unpaid bills.
-- The chart shows up to six months of paid bills, with your current subscription cost on top.
-- Bills in other currencies keep their own amount, and are converted for the totals.
+- **Family and personal bills** are kept apart. Family bills belong to a home, and personal bills do not.
+- **Add a bill** with its type (electricity, water, gas, internet or other), amount, currency, due date, a note and
+  a photo of the receipt.
+- **Calendar reminder** at 9:00 on the due date, if you tick the box.
+- **Scan Bill** reads the type, amount, currency and due date from a photo, for you to check before saving. This
+  needs an AI key.
+- **Pending bills** are sorted by due date, with upcoming subscriptions among them.
+- **Pay** moves a bill to the history, which is grouped by month.
+- **Tap a bill** to see its details and photo.
+- **The chart** shows the last six months with paid bills, with your current subscription cost on top. Before you
+  have paid any, it shows the pending bills by type.
+- **Add a subscription** from the same form by choosing that type.
+- **AI Plan** opens the [Financial helper](#ai-helper).
 
 ### Subscriptions
 
 ![Subscriptions page with a monthly total and three services](docs/screenshots/subscriptions.jpg)
 
-Track services such as Netflix or cloud storage, monthly or yearly. The total converts yearly plans to a
-monthly cost, and other currencies to yours.
+- Track services such as Netflix or cloud storage, for the family or for yourself.
+- Each has a name, price, currency, monthly or yearly cycle, and next renewal date.
+- The total shows the cost of one month: yearly plans are divided by twelve, and other currencies are converted.
+- Tap a service to change or delete it.
 
-### Income and spending target
+### My Profile: income and target
 
 ![Profile page with monthly income in three currencies and an expense target](docs/screenshots/profile.jpg)
 
-On **My Profile**, type what your family earns and what you want to spend each month.
+#### Monthly income and expense target
 
-- **Any amount, any currency.** Add as many incomes as you have, such as a salary in MYR, customers in USD
-  and rent in CNY. The total is shown in your own currency.
-- **Scan.** Take a photo or choose a PDF of a payslip, EA form, invoice, rent receipt, dividend voucher or
-  budget. The app reads the figures for you to check, and saves nothing until you press **Save**. This needs
-  an AI key.
-- **Income records.** Keep each payslip or invoice. They fill in your LHDN form by themselves, and months
-  without a record use your monthly income as an estimate.
-- **Exchange rates.** Each record keeps the rate used for tax: Bank Negara Malaysia's rate on the day you
-  were paid, or the average of the month or year when you give no day. You can type your bank's rate instead.
+- Type any amount. Changes save as you type.
+- Add as many incomes as you have: salary, business sales, rent, dividends or other income.
+- Give each its own currency, such as a salary in MYR, customers in USD and rent in CNY. The total is shown in your
+  own currency.
+- For income in another currency, say where you earn it, because that decides how Malaysia taxes it.
+- Set a monthly expense target, also in any currency. A bar shows how much of it this month's personal bills use.
+
+#### Scan a document
+
+Take a photo, or choose a picture or a PDF of up to 10 MB. This needs an AI key.
+
+- It reads payslips, EA forms, invoices, sales reports, rent receipts, dividend vouchers and household budgets.
+- From a payslip or EA form it takes the pay before deductions, your EPF, SOCSO and EIS, monthly tax (PCB) and zakat.
+- From a budget it takes the total for one month, as your expense target.
+- You compare the figures with the document first. Nothing is saved until you press **Save**.
+
+#### Income records
 
 ![Income in US dollars with Bank Negara's rate and the amount in ringgit](docs/screenshots/income-dialog.jpg)
 
-The page also shows how this month's personal bills compare with your target.
+- Keep each payslip, EA form, sale, rent, dividend or other income, for a month or a whole year.
+- Records fill in your LHDN form by themselves. Months without a record use your monthly income as an estimate.
+- If you add an EA form, payslips from the same employer and year are not counted twice.
+- For income in another currency, choose one of four cases:
+
+| Where you earned it | On the LHDN form |
+| --- | --- |
+| In Malaysia, even if a customer abroad pays you | Taxed like other Malaysian income |
+| Abroad, and taxed there | Left out as exempt until 31 December 2036, with a note to report it |
+| Abroad, and not taxed there | Taxed when you bring the money to Malaysia |
+| Abroad, and the money stays there | Left out, with a note to change it when you bring the money in |
+
+### Currencies and exchange rates
+
+- Choose from 32 currencies for every income, target, bill, subscription and tax receipt.
+- Amounts keep the currency you typed. Only totals are converted, to the currency you choose in Admin.
+- **Totals** use today's rate from central banks, with its date shown. Rates older than 12 hours are loaded again when
+  you use the app. Offline, the last ones stay in use.
+- A currency whose rate has not loaded is named and left out of the total, so the total never uses a wrong rate.
+- **The tax form** uses Bank Negara Malaysia's rate on the day you were paid, or the average of the month or year when
+  you give no day. Each record keeps its rate.
+- If Bank Negara does not publish a currency, the app uses an average of other central banks and says so.
+- You can type the rate your bank used instead.
 
 ### Family meeting
 
-Once a year, look back together and plan the next year. The page has four steps:
+Once a year, look back together and plan the next year. From October, the page opens on the current year. Before that,
+it opens on last year, so you can follow the plan you made.
 
-1. **Prepare.** Set the date and add who is coming, including children and grandparents. Everyone answers
-   five short questions, such as their best moment and what should change. An agenda for one hour is
-   included.
-2. **Look back.** Read the answers together, and see the year in numbers from your bills, subscriptions
-   and calendar. Go through the goals you set last year, and carry over the ones you want to try again.
-3. **Plan.** Set goals with a person who leads each one and a first step. Plan the money, the dates to
-   keep free and what you agree on.
-4. **Follow up.** Add the plan to the calendar with one button, with check-ins in March, June and
-   September. Download the notes as a PDF with a line for everyone to sign.
+**1. Prepare**
+
+- Set the date, time and place, and add the meeting to the calendar.
+- Family members from Admin are already on the list. Add children and grandparents, or leave someone out.
+- Everyone answers five short questions: a best moment, a thank you, something hard, one thing to do differently and a
+  wish.
+- Follow the agenda for one hour, split into five parts.
+
+**2. Look back**
 
 ![Look back step with answers, a chart of the year's bills and totals by type](docs/screenshots/meeting.jpg)
 
+- Read everyone's answers together.
+- See the year in numbers: family bills by month and type, subscriptions, unpaid bills and finished reminders.
+- Compare with the year before, and with the budget you planned. Only months with bills in both years are compared,
+  and personal bills are left out.
+- Mark last year's goals as done, partly done, not yet or dropped. Carry over the ones you want to try again.
+- Write a few lines about the year. They go at the top of your notes.
+
+**3. Plan**
+
 ![Plan step with wishes for the next year and family goals](docs/screenshots/meeting-plan.jpg)
 
-- Personal bills are left out of the numbers.
-- The comparison with the year before uses only the months that have bills in both years.
-- With an AI key, the app can draft a summary of the year and suggest questions and goals.
+- Set goals in six areas: time together, money, home, health, learning and other. Each has a person who leads it, a
+  first step and an optional date.
+- Plan the money for the year, starting from what you spent. Add costs such as a holiday, school, insurance, savings or
+  gifts.
+- Note the dates to keep free. The app suggests the last day for the tax return and renewals of yearly subscriptions.
+- Write down what you agree on, and who does it.
+
+**4. Follow up**
+
+- Add the goals, the dates, check-ins in March, June and September, and the next meeting to the calendar with one
+  button. Press it again after a change to update them.
+- Update the goals at each check-in.
+- Download the notes as a PDF, with a line for everyone to sign.
+
+With an AI key, the app can draft the summary of the year, and suggest up to three questions and four goals. The names
+of family members are replaced before anything is sent.
 
 ### Income tax (Malaysia)
 
@@ -112,30 +201,6 @@ Prepares the return of a resident, for the years of assessment 2025 and 2026. Ch
 
 LHDN has usually accepted online returns for 15 more days.
 
-- **The form fills itself where it can.** Your income records, monthly income, paid internet bills and CP500
-  payments go in, and each amount says where it came from. Type a figure to replace it.
-- **Form B** includes the profit and loss account of your main business and works out the taxable income like
-  LHDN's worksheet HK-1. Losses, partnerships and the spouse's income are covered.
-- **Receipts.** Record what you can claim during the year, and see how much of each limit is left.
-- **Assistant.** Send your EA form or a receipt, or ask a question in any language. It suggests changes to
-  the form, and nothing changes until you apply them. This needs an AI key.
-- **Submit.** Download a completed worksheet as a PDF or for Excel, with the same item numbers as LHDN's form.
-- **LHDN.** The latest LHDN announcements, deadlines, tax rates, changes for this year and next, and links
-  to the official pages.
-
-![LHDN tab with the latest announcements and deadlines](docs/screenshots/tax-lhdn.jpg)
-
-#### CP500, CP204 and other CP forms
-
-![CP forms tab with six CP500 instalments](docs/screenshots/tax-cp.jpg)
-
-- **CP500**, for people with business, rent or royalty income. Enter the total on your notice to see the six
-  instalments, tick what you have paid, and work out a change with **CP502**. Paid amounts go into your form.
-- **CP204**, for companies, PLTs, trusts and co-operatives. Estimate the tax, check it against the 85%
-  minimum, see each instalment, and plan a change with **CP204A** in month 6, 9 or 11.
-- Add the dates to the family calendar, and download the schedule as a PDF.
-- A short guide says what the other forms are for, such as EA, TP1, TP3, CP22, CP39 and CP58.
-
 > [!IMPORTANT]
 > The app cannot send anything to LHDN. LHDN accepts only online returns from individuals since year of
 > assessment 2023, so you enter the figures in e-BE or e-B on [MyTax](https://mytax.hasil.gov.my) yourself.
@@ -144,21 +209,161 @@ LHDN has usually accepted online returns for 15 more days.
 The rules were checked against LHDN and Ministry of Finance documents in December 2026. LHDN had not yet
 published its relief list and forms for 2026, so that year uses the 2025 ones with the Budget 2026 changes.
 
+#### The form
+
+- **Estimate while you type.** See the tax to pay or the refund, your income, reliefs, taxable income, tax paid and the
+  days left to file. It is at the top of the page, or beside the form on a wide screen.
+- **Five situations.** Single, married with separate assessment, married to a spouse without income, or joint assessment
+  in the husband's or wife's name.
+- **Income.** Employment, dividends, rent, interest, royalties, pension, and foreign income brought to Malaysia. The 2%
+  tax on dividends above RM100,000 is included, and for 2026 the same tax on profit from an LLP.
+- **Reliefs.** Every group of LHDN's list, with its limits applied and a bar that shows how much you have used.
+- **Donations.** Ten kinds of approved gifts, with their limits.
+- **Tax already paid and rebates.** PCB, CP500, tax on agent commission, zakat, umrah levy, tax deducted at source and
+  foreign tax. The RM400 rebates for lower incomes are added for you.
+
+<details>
+<summary>All reliefs and their limits</summary>
+
+| Relief | Limit (RM) | Details |
+| --- | --- | --- |
+| Yourself and dependent relatives | 9,000 | Added for you |
+| Medical care for parents and grandparents | 8,000 | Check-up and vaccination up to 1,000 |
+| Equipment for a disabled person | 6,000 | |
+| You are disabled | 7,000 | |
+| Your education | 7,000 | Upskilling courses up to 2,000 |
+| Medical, for you, your spouse or child | 10,000 | Vaccination, dental and check-ups up to 1,000 each, a child's learning disability up to 6,000 (10,000 for 2026) |
+| Lifestyle: books, computer, phone, internet, hobby courses | 2,500 | |
+| Sports | 1,000 | |
+| Breastfeeding equipment | 1,000 | |
+| Childcare and kindergarten | 3,000 | |
+| SSPN savings | 8,000 | |
+| Spouse or alimony | 4,000 | |
+| Disabled spouse | 6,000 | |
+| Each unmarried child | 2,000 to 16,000 | Depends on age, studies and disability; can be shared by half |
+| EPF and life insurance | 7,000 | EPF up to 4,000, life insurance or more voluntary EPF up to 3,000 |
+| Private retirement scheme | 3,000 | |
+| Education and medical insurance | 4,000 | |
+| SOCSO | 350 | |
+| EV charging and food composting | 2,500 | For 2026 also food waste grinders and home CCTV |
+| First home loan interest | 7,000 | 5,000 if the home cost RM500,001 to RM750,000 |
+| Malaysian attractions and culture | 1,000 | Only for 2026 |
+
+</details>
+
+#### Form B: your business
+
+- Profit and loss account of your main business: sales, stock, purchases and ten kinds of expenses.
+- Tax adjustments: expenses that tax law does not allow, and capital allowances.
+- The taxable income is worked out like LHDN's worksheet HK-1.
+- Other businesses, partnerships, foreign business income, and losses of this and earlier years.
+- What you can carry forward to next year, for losses and capital allowances.
+
+#### Filled in for you
+
+| From | Goes into |
+| --- | --- |
+| Income records | Employment, business sales, rent, dividends, other and foreign income, EPF, SOCSO, PCB and zakat |
+| Monthly income | An estimate for the months without a record |
+| Paid internet bills in ringgit | Lifestyle relief. Remove any bill that is not in your name. |
+| CP500 instalments you ticked as paid | Tax already paid |
+
+Each amount says where it came from. Type a figure to replace it. Internet bills are added on top.
+
+#### Receipts
+
+- Record what you can claim as you spend, under the right item of the form.
+- For a receipt in another currency, the app uses the rate of the day you paid.
+- Business expenses and donations can be filed here too.
+
+#### Tax assistant
+
+Needs an AI key.
+
+- Send your EA form or a receipt as a photo or PDF, or ask a question in any language.
+- It suggests changes to the form and shows the old and new amounts. Nothing changes until you apply them, and you can
+  undo it.
+- It knows your current figures, the rules of the year and the latest LHDN announcements.
+
+#### Submit
+
+- A list of things to check first, such as missing EPF, estimates that need a real figure, and claims above their limit.
+- Download the completed worksheet as a PDF or for Excel. It has the same item numbers as LHDN's form, and lists your
+  receipts. Your name and tax number are optional.
+- Steps for filing in MyTax, and a button to copy each figure.
+
+#### CP500 and CP502
+
+![CP forms tab with six CP500 instalments](docs/screenshots/tax-cp.jpg)
+
+For people with business, rent or royalty income.
+
+- Enter the total on your notice to see the six instalments, from 1 March to 1 January of the next year.
+- Tick what you have paid. Paid amounts go into your form, and instalments more than 30 days past their date are marked
+  as late.
+- Work out a change with **CP502**, up to twice a year. The app suggests a total from your form, and warns when it is
+  low enough for a penalty.
+
+#### CP204 and CP204A
+
+For companies, LLPs, trusts and co-operatives. You can add more than one.
+
+- Estimate the tax from the expected profit, with the lower rates for small companies. Trusts and co-operatives enter
+  their own estimate.
+- Check it against the minimum of 85% of last year's estimate, and against the penalty for a low estimate.
+- See the last day to send CP204, every instalment and the date of the tax return. Financial years of 1 to 18 months and
+  new businesses are covered.
+- Plan a change with **CP204A** in month 6, 9 or 11.
+
+For both CP500 and CP204, you can add the dates to the family calendar and download the schedule as a PDF. Calendar
+reminders never contain amounts.
+
+<details>
+<summary>Other forms explained in the app</summary>
+
+| For | Forms |
+| --- | --- |
+| Yourself | EA, TP1, TP3, CP30, CP38 |
+| Employers | CP39, EA, E with CP8D, CP58, CP22, CP22A, CP21 |
+| Companies and LLPs | CP204A, CP204B, CP205, CP207, Form C |
+
+The app says what each form is for and when it is due. It does not fill them in, except for the CP204A calculation
+above.
+
+</details>
+
+#### LHDN tab
+
+![LHDN tab with the latest announcements and deadlines](docs/screenshots/tax-lhdn.jpg)
+
+- The latest LHDN announcements, with links. The last list stays readable offline.
+- Deadlines, who has to file, and the tax rates.
+- What is new for 2026, and what Budget 2027 proposes for 2027.
+- Links to the official pages, and LHDN's phone number.
+
 ### Inventory
 
 ![Inventory page with search, category filters and item cards](docs/screenshots/inventory.jpg)
 
-- Record what you own, how many, and where it is kept, with an optional photo.
-- Search by name, or filter by category and location.
+- Record what you own with a name, quantity, place, category and optional photo.
+- Nine categories: food, supplies, electronics, tools, medical, clothing, furniture, documents and other.
+- Pick a common place, such as the kitchen or garage, or type your own. Your own places become filters too.
+- Search by name, and filter by category and place.
 - Switch between shared items and the items in your own room.
+- Tap an item to change or delete it.
 
 ### AI helper
 
 ![AI helper page in financial planner mode](docs/screenshots/ai-helper.jpg)
 
-- **Financial** answers questions using your bills, subscriptions and budget.
-- **Counselor** is for talking through stress, relationships and family matters.
-- You can attach a photo or use voice input in browsers that support it.
+Needs an AI key.
+
+- **Financial** answers questions about budgets, savings, loans, insurance and investments, using your bills,
+  subscriptions, income and target.
+- **Counselor** is for talking through stress, relationships, work and family matters. It does not receive your bills or
+  income.
+- Attach a photo, or use voice input in browsers that support it.
+- It answers in the language you write in. Conversations are not saved.
 
 AI answers can be wrong. They do not replace advice from a qualified professional.
 
@@ -173,8 +378,12 @@ A preview of the family chat screen. Messages are not sent to anyone yet: see
 
 ![Admin page with today's exchange rates, homes and family members](docs/screenshots/admin.jpg)
 
-Add homes and family members, choose the currency for totals from 32, see today's exchange rates, and set
-your AI provider, key and model.
+- **Homes.** Add homes with a name, address and photo, or delete them.
+- **Family members.** Add a spouse, parent, child or other relative by email address. The part before the @ becomes
+  the name, which you can then choose in the calendar and the family meeting.
+- **Currency** for all totals, and today's rates of the most common ones.
+- **Language**, also available in the sidebar and on My Profile.
+- **AI provider.** Choose Google Gemini or OpenAI, and enter your own key and model.
 
 ### Languages
 
@@ -182,19 +391,25 @@ your AI provider, key and model.
 | --- | --- | --- |
 | ![Home page in Chinese](docs/screenshots/mobile-chinese-home.jpg) | ![Income tax page in Chinese](docs/screenshots/mobile-chinese.jpg) | ![Profile page in Malay](docs/screenshots/mobile-malay.jpg) |
 
-Choose English, Simplified Chinese or Malay in the sidebar, at the top of Home on a phone, or on My Profile.
-The first time, the app follows your browser. Downloads, dates and AI answers use the same language. What
-you typed yourself is not translated.
+- Switch between English, Simplified Chinese and Malay at any time, without reloading.
+- The first time, the app follows your browser.
+- Downloads, dates and AI answers use the same language. What you typed yourself is not translated.
 
-### On your phone
+### Install, offline use and devices
 
 | Home | Bills | Add a bill | Offline |
 | --- | --- | --- | --- |
 | ![Home on a phone](docs/screenshots/mobile-home.jpg) | ![Bills on a phone](docs/screenshots/mobile-bills.jpg) | ![Form for adding a bill](docs/screenshots/mobile-add-bill.jpg) | ![Banner saying changes are saved on this device](docs/screenshots/mobile-offline.jpg) |
 
-To install the app, select **Install app** in the sidebar, or on the Admin page on a phone. On an iPhone
-or iPad, tap **Share**, then **Add to Home Screen**. When a new version is ready, the app asks before
-updating.
+- **Phone, tablet and computer.** Phones have a bar at the bottom, and wide screens have a sidebar with every page.
+- **Install.** Select **Install app** in the sidebar, or on the Admin page on a phone. On an iPhone or iPad, tap
+  **Share**, then **Add to Home Screen**. Where the system supports it, the app icon has shortcuts to Calendar, Bills and
+  Inventory.
+- **Offline.** After your first visit, every page opens without a connection, and a banner says that changes are saved on
+  the device. AI features, LHDN news and new exchange rates need the internet.
+- **Updates.** When a new version is ready, the app asks before updating, so a half-filled form is not lost.
+- **Storage.** Photos are made smaller before saving, and the app tells you when the browser's storage is full.
+- **Sync.** Optional, with your own database: see [Sync between devices](#sync-between-devices).
 
 ## Quick start
 
@@ -360,6 +575,11 @@ the browser's site data deletes everything that is not synced.
 - Totals use today's exchange rate, also for older bills. The tax form uses the rate saved with each income.
 - Reminders do not send notifications. The repeat setting is shown as a label, and later dates are not
   added to the calendar.
+- Bills and reminders cannot be edited or deleted yet, and a paid bill cannot be set back to unpaid.
+- Homes cannot be edited, and family members cannot be removed. Deleting a home happens at once, and its bills,
+  reminders and items are hidden rather than deleted.
+- Renewal dates of subscriptions do not move forward by themselves.
+- Items in your own room are listed apart, but not hidden from other people who can open the app.
 - LHDN's announcements appear in the language LHDN wrote them in.
 - New bills and reminders use the UTC date by default, which can be a day off from yours.
 - The **Custom** AI provider currently works the same as Gemini.
