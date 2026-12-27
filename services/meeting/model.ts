@@ -40,13 +40,15 @@ export const budgetId = (year: number, topic: string) => `${year}-budget-${topic
 export const answerId = (year: number, question: string, person: string) => `${year}-answer-${question}-${person}`;
 export const memberId = (year: number, person: string) => `${year}-member-${person}`;
 
-/** The profile's owner and invited members, plus or minus who was changed by hand */
+/** The profile's owner, invited members and whoever wrote an answer, plus or minus who was changed by hand */
 export const meetingPeople = (entries: MeetingEntry[], year: number, profile: UserProfile, contacts: Contact[]) => {
   const members = entries.filter(entry => entry.year === year && entry.kind === 'member');
   const names = [
     ...(profile.name && profile.name !== 'Admin User' ? [profile.name] : []),
     ...contacts.filter(contact => contact.role).map(contact => contact.name), // The group chat has no role
     ...members.map(entry => entry.person),
+    // Someone removed from the family later still took part in this meeting
+    ...entries.filter(entry => entry.year === year && entry.kind === 'answer' && entry.text).map(entry => entry.person),
   ];
   const left = new Set(members.filter(entry => entry.status === 'dropped').map(entry => entry.person));
   return [...new Set(names)].filter(name => !left.has(name));

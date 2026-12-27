@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Reminder, Contact } from '../types';
-import { ChevronLeft, ChevronRight, Clock, MapPin, CheckCircle2, Circle, Plus, BellRing, Repeat, Calendar as CalendarIcon, Users, Stethoscope, GraduationCap, Briefcase, Coffee, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, MapPin, CheckCircle2, Circle, Plus, BellRing, Repeat, Calendar as CalendarIcon, Users, Stethoscope, GraduationCap, Briefcase, Coffee, Star, Trash2 } from 'lucide-react';
 import Modal from '../components/Modal';
 import { Text, formatDate, t, tName } from '../services/i18n';
 
@@ -8,6 +8,8 @@ interface CalendarFeatureProps {
   reminders: Reminder[];
   onToggleReminder: (id: string) => void;
   onAddReminder: (reminder: Reminder) => void;
+  onUpdateReminder: (reminder: Reminder) => void;
+  onDeleteReminder: (id: string) => void;
   contacts: Contact[];
   currentPropertyId: string;
 }
@@ -15,10 +17,33 @@ interface CalendarFeatureProps {
 type Repeat = NonNullable<Reminder['repeat']>;
 const REPEATS: Record<Repeat, Text> = { none: 'Never', daily: 'Every day', weekly: 'Every week', monthly: 'Every month' };
 
+const CATEGORIES = [
+    { id: 'Medical', icon: <Stethoscope size={14} />, color: 'bg-red-100 text-red-600 border-red-200' },
+    { id: 'Tutoring', icon: <GraduationCap size={14} />, color: 'bg-blue-100 text-blue-600 border-blue-200' },
+    { id: 'Lifestyle', icon: <Coffee size={14} />, color: 'bg-amber-100 text-amber-600 border-amber-200' },
+    { id: 'Work', icon: <Briefcase size={14} />, color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
+    { id: 'Other', icon: <Star size={14} />, color: 'bg-white/80 text-slate-700 border-slate-300' }
+];
+
+const emptyReminder = (date = new Date().toISOString().split('T')[0]): Partial<Reminder> => ({
+    title: '',
+    date,
+    time: '09:00',
+    type: 'Other',
+    person: '',
+    repeat: 'none'
+});
+
+/** The page that puts a reminder in the calendar and can put it back, by the start of its id */
+const sourceOf = (id: string): Text | null =>
+    id.startsWith('meeting-') ? 'Family Meeting' : id.startsWith('tax-') ? 'Income Tax' : null;
+
 const CalendarFeature: React.FC<CalendarFeatureProps> = ({ 
     reminders, 
     onToggleReminder, 
     onAddReminder,
+    onUpdateReminder,
+    onDeleteReminder,
     contacts,
     currentPropertyId
 }) => {
@@ -28,14 +53,16 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
   const [currentYear, setCurrentYear] = useState(todayDate.getFullYear());
   
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newReminder, setNewReminder] = useState<Partial<Reminder>>({
-    title: '',
-    date: new Date().toISOString().split('T')[0],
-    time: '09:00',
-    type: 'Other',
-    person: '',
-    repeat: 'none'
-  });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [newReminder, setNewReminder] = useState<Partial<Reminder>>(emptyReminder);
+
+  const editing = reminders.find(r => r.id === editingId);
+  const source = editing && sourceOf(editing.id);
+  // Bills, meetings and taxes use categories and names that cannot be chosen for a new reminder
+  const categories = editing && !CATEGORIES.some(c => c.id === editing.type)
+      ? [{ ...CATEGORIES[CATEGORIES.length - 1], id: editing.type }, ...CATEGORIES]
+      : CATEGORIES;
+  const people = [...new Set([...contacts.map(c => c.name), 'Everyone', ...(editing?.person ? [editing.person] : [])])];
 
   const propertyReminders = reminders.filter(r => r.propertyId === currentPropertyId);
 
@@ -49,40 +76,58 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
       else { setCurrentMonth(currentMonth + 1); }
   };
 
-  const handleDayClick = (day: number) => {
-      const monthStr = (currentMonth + 1).toString().padStart(2, '0');
-      const dayStr = day.toString().padStart(2, '0');
-      setNewReminder({ ...newReminder, date: `${currentYear}-${monthStr}-${dayStr}` });
+  const handleOpenAdd = (date?: string) => {
+      setEditingId(null);
+      setNewReminder(emptyReminder(date));
       setIsModalOpen(true);
   };
 
-  const handleSave = () => {
-    if (newReminder.title && newReminder.person) {
-      onAddReminder({
-        id: Date.now().toString(),
-        title: newReminder.title,
-        date: newReminder.date!,
-        time: newReminder.time!,
-        type: newReminder.type!,
-        person: newReminder.person,
-        completed: false,
-        propertyId: currentPropertyId,
-        repeat: newReminder.repeat as any
-      });
-      setIsModalOpen(false);
-      
-      alert(t('Saved for {person}.', { person: tName(newReminder.person) }));
+  const handleOpenEdit = (reminder: Reminder) => {
+      setEditingId(reminder.id);
+      setNewReminder({ ...reminder });
+      setIsModalOpen(true);
+  };
 
-      setNewReminder({ 
-          title: '', 
-          date: new Date().toISOString().split('T')[0], 
-          time: '09:00', 
-          type: 'Other', 
-          person: '',
-          repeat: 'none'
-      });
+  const handleDayClick = (day: number) => {
+      const monthStr = (currentMonth + 1).toString().padStart(2, '0');
+      const dayStr = day.toString().padStart(2, '0');
+      handleOpenAdd(`${currentYear}-${monthStr}-${dayStr}`);
+  };
+
+  const handleSave = () => {
+    if (!newReminder.title || !newReminder.person) {
+      alert(t('Please fill in title and assign a person.'));
+      return;
+    }
+    if (!newReminder.date) {
+      alert(t('Please choose a date.'));
+      return;
+    }
+    // A changed one keeps its id, so the page it came from still finds it
+    const reminder: Reminder = {
+      id: editing?.id ?? Date.now().toString(),
+      title: newReminder.title,
+      date: newReminder.date,
+      time: newReminder.time!,
+      type: newReminder.type!,
+      person: newReminder.person,
+      completed: editing?.completed ?? false,
+      propertyId: editing?.propertyId ?? currentPropertyId,
+      repeat: newReminder.repeat ?? 'none'
+    };
+    setIsModalOpen(false);
+    if (editing) {
+      onUpdateReminder(reminder);
     } else {
-        alert(t('Please fill in title and assign a person.'));
+      onAddReminder(reminder);
+      alert(t('Saved for {person}.', { person: tName(reminder.person) }));
+    }
+  };
+
+  const handleDelete = () => {
+    if (editingId && window.confirm(t('Are you sure you want to delete this reminder?'))) {
+      onDeleteReminder(editingId);
+      setIsModalOpen(false);
     }
   };
 
@@ -185,22 +230,27 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                  <div className="text-center py-10 text-slate-600 glass rounded-2xl">
                     <CalendarIcon size={32} className="mx-auto mb-2 opacity-50"/>
                     <p className="text-sm">{t('No events this month')}</p>
-                    <button onClick={() => setIsModalOpen(true)} className="mt-2 text-indigo-600 text-xs font-bold">{t('Add One')}</button>
+                    <button onClick={() => handleOpenAdd()} className="mt-2 text-indigo-600 text-xs font-bold">{t('Add One')}</button>
                 </div>
             ) : (
                 currentMonthReminders.map(reminder => {
                     const style = getEventStyle(reminder.type);
                     return (
-                        <div key={reminder.id} className={`group flex items-start glass p-4 rounded-2xl ${style.border} transition-all ${reminder.completed ? 'opacity-50' : ''}`}>
-                            <button onClick={() => onToggleReminder(reminder.id)} className="mt-1 mr-4 text-slate-500 hover:text-indigo-500 transition-colors">
+                        <div 
+                            key={reminder.id} 
+                            onClick={() => handleOpenEdit(reminder)}
+                            className={`group flex items-start glass p-4 rounded-2xl cursor-pointer hover:bg-white/70 ${style.border} transition-all ${reminder.completed ? 'opacity-50' : ''}`}
+                        >
+                            <button onClick={(e) => { e.stopPropagation(); onToggleReminder(reminder.id); }} className="mt-1 mr-4 text-slate-500 hover:text-indigo-500 transition-colors">
                                 {reminder.completed ? <CheckCircle2 className="text-emerald-500" /> : <Circle />}
                             </button>
-                            <div className="flex-1">
-                                <div className="flex justify-between">
-                                    <h4 className={`font-bold ${reminder.completed ? 'line-through text-slate-600' : 'text-slate-800'}`}>
-                                        {reminder.title}
+                            <div className="flex-1 min-w-0">
+                                <div className="flex justify-between gap-2">
+                                    <h4 className={`font-bold min-w-0 ${reminder.completed ? 'line-through text-slate-600' : 'text-slate-800'}`}>
+                                        {/* A button for the keyboard. The click is handled by the card. */}
+                                        <button className="text-left break-words">{reminder.title}</button>
                                     </h4>
-                                    <div className="text-right">
+                                    <div className="text-right shrink-0">
                                         <div className={`flex items-center space-x-1 px-2 py-0.5 rounded-full mb-1 w-fit ml-auto ${style.bg} ${style.text}`}>
                                             {style.icon}
                                             <span className="text-[10px] font-bold">{tName(reminder.type)}</span>
@@ -237,16 +287,21 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
 
       {/* Floating Add Button */}
       <button 
-        onClick={() => setIsModalOpen(true)}
+        onClick={() => handleOpenAdd()}
         aria-label={t('Add event')}
         className="fixed bottom-nav right-4 lg:bottom-8 lg:right-8 w-14 h-14 bg-indigo-600 rounded-full flex items-center justify-center text-white shadow-lg shadow-indigo-900/20 hover:scale-105 active:scale-95 transition-transform z-40"
       >
         <Plus size={28} />
       </button>
 
-      {/* Add Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={t('Add Event')}>
+      {/* Add/Edit Modal */}
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? t('Edit Event') : t('Add Event')}>
         <div className="space-y-4">
+            {source && (
+                <div className="bg-indigo-500/10 p-3 rounded-xl text-xs text-indigo-700">
+                    {t('This comes from the {page} page. Updating the calendar there puts the original back.', { page: t(source) })}
+                </div>
+            )}
             <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">{t('Title')}</label>
                 <input 
@@ -262,13 +317,7 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
             <div>
                  <label className="block text-xs font-medium text-slate-600 mb-1">{t('Category')}</label>
                  <div className="flex flex-wrap gap-2 mb-2">
-                    {([
-                        { id: 'Medical', icon: <Stethoscope size={14} />, color: 'bg-red-100 text-red-600 border-red-200' },
-                        { id: 'Tutoring', icon: <GraduationCap size={14} />, color: 'bg-blue-100 text-blue-600 border-blue-200' },
-                        { id: 'Lifestyle', icon: <Coffee size={14} />, color: 'bg-amber-100 text-amber-600 border-amber-200' },
-                        { id: 'Work', icon: <Briefcase size={14} />, color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
-                        { id: 'Other', icon: <Star size={14} />, color: 'bg-white/80 text-slate-700 border-slate-300' }
-                    ] as const).map(type => (
+                    {categories.map(type => (
                         <button 
                             key={type.id}
                             onClick={() => setNewReminder({...newReminder, type: type.id})}
@@ -279,7 +328,7 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                             }`}
                         >
                             {type.icon}
-                            <span>{t(type.id)}</span>
+                            <span>{tName(type.id)}</span>
                         </button>
                     ))}
                  </div>
@@ -336,10 +385,9 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                         className="w-full glass-field p-3 rounded-xl appearance-none"
                     >
                         <option value="">{t('Select Family Member...')}</option>
-                        {contacts.map(contact => (
-                            <option key={contact.id} value={contact.name}>{tName(contact.name)}</option>
+                        {people.map(name => (
+                            <option key={name} value={name}>{tName(name)}</option>
                         ))}
-                         <option value="Everyone">{t('Everyone')}</option>
                     </select>
                     <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
                         <Users size={16} />
@@ -347,12 +395,23 @@ const CalendarFeature: React.FC<CalendarFeatureProps> = ({
                 </div>
             </div>
 
-            <button 
-                onClick={handleSave}
-                className="w-full bg-indigo-600 text-white py-3.5 rounded-xl font-bold mt-2 shadow-lg shadow-indigo-900/20"
-            >
-                {t('Save Event')}
-            </button>
+            <div className="flex gap-3 pt-2">
+                {editingId && (
+                    <button 
+                        onClick={handleDelete}
+                        className="flex-1 bg-red-50 text-red-600 py-3.5 rounded-xl font-bold flex items-center justify-center space-x-2"
+                    >
+                        <Trash2 size={18} />
+                        <span>{t('Delete')}</span>
+                    </button>
+                )}
+                <button 
+                    onClick={handleSave}
+                    className="flex-[2] bg-indigo-600 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-indigo-900/20"
+                >
+                    {t('Save Event')}
+                </button>
+            </div>
         </div>
       </Modal>
     </div>

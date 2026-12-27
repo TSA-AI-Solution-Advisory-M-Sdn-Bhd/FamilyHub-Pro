@@ -59,12 +59,13 @@ The round button on Home and My Profile opens a small assistant. It needs an AI 
 ![Calendar page with a month view and a list of reminders](docs/screenshots/calendar.jpg)
 
 - Move between months. Days with reminders have a dot: red for medical, blue for tutoring, grey for the rest.
-- Tap a day, or the round button, to add a reminder.
+- Tap a day, or the round button, to add a reminder. Tap a reminder to change or delete it.
 - Each reminder has a title, date, time and one of five categories: Medical, Tutoring, Lifestyle, Work or Other.
 - Assign it to a family member or to everyone.
 - Mark it as daily, weekly or monthly. This is only a label for now: see [Known limitations](#known-limitations).
 - The list beside the calendar shows the whole month. Tick a reminder when it is done, and again to undo that.
-- Bills, tax instalments, meeting goals and check-ins can add their own dates here.
+- Bills, tax instalments, meeting goals and check-ins can add their own dates here. If you change or delete a date
+  from the tax or meeting page, updating the calendar on that page puts the original back.
 
 ### Bills
 
@@ -78,7 +79,8 @@ The round button on Home and My Profile opens a small assistant. It needs an AI 
   needs an AI key.
 - **Pending bills** are sorted by due date, with upcoming subscriptions among them.
 - **Pay** moves a bill to the history, which is grouped by month.
-- **Tap a bill** to see its details and photo.
+- **Tap a bill** to see its details and photo, to change or delete it, or to set a paid bill back to unpaid. The
+  calendar reminder you added with it changes too. Subscriptions are changed on their own page.
 - **The chart** shows the last six months with paid bills, with your current subscription cost on top. Before you
   have paid any, it shows the pending bills by type.
 - **Add a subscription** from the same form by choosing that type.
@@ -378,9 +380,11 @@ A preview of the family chat screen. Messages are not sent to anyone yet: see
 
 ![Admin page with today's exchange rates, homes and family members](docs/screenshots/admin.jpg)
 
-- **Homes.** Add homes with a name, address and photo, or delete them.
+- **Homes.** Add homes with a name, address and photo. Tap a home to change or delete it. Deleting a home also deletes
+  its family bills, reminders and items. The app first shows how many there are, and always keeps one home.
 - **Family members.** Add a spouse, parent, child or other relative by email address. The part before the @ becomes
-  the name, which you can then choose in the calendar and the family meeting.
+  the name, which you can then choose in the calendar and the family meeting. After you remove someone, reminders and
+  meeting notes keep the name.
 - **Currency** for all totals, and today's rates of the most common ones.
 - **Language**, also available in the sidebar and on My Profile.
 - **AI provider.** Choose Google Gemini or OpenAI, and enter your own key and model.
@@ -575,9 +579,7 @@ the browser's site data deletes everything that is not synced.
 - Totals use today's exchange rate, also for older bills. The tax form uses the rate saved with each income.
 - Reminders do not send notifications. The repeat setting is shown as a label, and later dates are not
   added to the calendar.
-- Bills and reminders cannot be edited or deleted yet, and a paid bill cannot be set back to unpaid.
-- Homes cannot be edited, and family members cannot be removed. Deleting a home happens at once, and its bills,
-  reminders and items are hidden rather than deleted.
+- The name and role of a family member cannot be changed. Remove the person and add them again.
 - Renewal dates of subscriptions do not move forward by themselves.
 - Items in your own room are listed apart, but not hidden from other people who can open the app.
 - LHDN's announcements appear in the language LHDN wrote them in.

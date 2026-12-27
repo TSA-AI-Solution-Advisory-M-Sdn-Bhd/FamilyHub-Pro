@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Bill, Property, Reminder, Subscription, AppSettings } from '../types';
-import { Camera, Loader2, AlertCircle, Plus, Receipt, CalendarCheck, Image as ImageIcon, ChevronDown, ChevronUp, Bot } from 'lucide-react';
+import { Camera, Loader2, AlertCircle, Plus, Receipt, CalendarCheck, Image as ImageIcon, ChevronDown, ChevronUp, Bot, CreditCard, Edit3, Trash2, Undo2 } from 'lucide-react';
 import { analyzeBillImage } from '../services/geminiService';
 import { readImage } from '../services/image';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
@@ -16,10 +16,14 @@ interface BillsFeatureProps {
   subscriptions: Subscription[];
   currentPropertyId: string;
   properties: Property[];
+  reminders: Reminder[];
   onAddBill: (bill: Bill) => void;
+  onUpdateBill: (bill: Bill) => void;
+  onDeleteBill: (id: string) => void;
   onAddSubscription: (sub: Subscription) => void;
-  onPayBill: (billId: string) => void;
-  onAddReminder: (reminder: Reminder) => void;
+  onOpenSubscriptions: (category: Subscription['category']) => void;
+  onSaveReminder: (reminder: Reminder) => void;
+  onDeleteReminder: (id: string) => void;
   onAIRequest: () => void;
   settings: AppSettings;
 }
@@ -46,14 +50,24 @@ const getTypeName = (type: string) => {
   return map[type] ? t(map[type]) : type;
 };
 
+const isSubscription = (bill: Bill) => bill.id.startsWith('sub_');
+
+// The reminder that was added together with a bill
+const reminderIdOf = (bill: Bill) => `${bill.id}_r`;
+const reminderTitleOf = (bill: Bill) => t('Bill: {name}', { name: [getTypeName(bill.type), bill.title].filter(Boolean).join(' ') });
+
 const BillsFeature: React.FC<BillsFeatureProps> = ({ 
   bills, 
   subscriptions, 
   currentPropertyId, 
+  reminders,
   onAddBill, 
+  onUpdateBill,
+  onDeleteBill,
   onAddSubscription, 
-  onPayBill, 
-  onAddReminder, 
+  onOpenSubscriptions,
+  onSaveReminder,
+  onDeleteReminder,
   onAIRequest, 
   settings 
 }) => {
@@ -66,8 +80,9 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
   const manualFileInputRef = useRef<HTMLInputElement>(null);
   
   // Selected Bill for Details
-  const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [addToCalendar, setAddToCalendar] = useState(false);
   const [newBill, setNewBill] = useState<Partial<Bill>>({
       type: 'electricity',
@@ -78,6 +93,9 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
       imageUrl: '',
       category: 'family'
   });
+
+  // Only a new entry becomes a subscription. A bill that is being changed stays a bill.
+  const addsSubscription = !editingId && newBill.type === 'subscription';
 
   const filteredBills = bills.filter(b => {
       if (activeTab === 'family') return b.category === 'family' && b.propertyId === currentPropertyId;
@@ -97,6 +115,8 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
         isPaid: false, 
         propertyId: currentPropertyId 
     }));
+
+  const selectedBill = [...filteredBills, ...projectedSubBills].find(b => b.id === selectedId);
 
   const pendingBills = [...filteredBills.filter(b => !b.isPaid), ...projectedSubBills].sort((a,b) => a.dueDate.localeCompare(b.dueDate));
   const historyBills = filteredBills.filter(b => b.isPaid).sort((a, b) => new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime());
@@ -135,6 +155,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
 
   const handleManualAdd = () => {
     setUploadError(null);
+    setEditingId(null);
     setAddToCalendar(false);
     setNewBill({
         type: 'electricity',
@@ -148,9 +169,59 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
     setIsModalOpen(true);
   };
 
+  const handleOpenEdit = (bill: Bill) => {
+    setUploadError(null);
+    setSelectedId(null);
+    setEditingId(bill.id);
+    setAddToCalendar(reminders.some(r => r.id === reminderIdOf(bill)));
+    setNewBill({ ...bill });
+    setIsModalOpen(true);
+  };
+
+  const handleDelete = (bill: Bill) => {
+    const hasReminder = reminders.some(r => r.id === reminderIdOf(bill));
+    if (window.confirm(hasReminder ? t('Are you sure you want to delete this bill and its calendar reminder?') : t('Are you sure you want to delete this bill?'))) {
+        onDeleteBill(bill.id);
+        if (hasReminder) onDeleteReminder(reminderIdOf(bill));
+        setSelectedId(null);
+    }
+  };
+
+  /** Adds, changes or removes the bill's reminder, so that it matches the tick box */
+  const saveBillReminder = (bill: Bill, before?: Bill) => {
+    const existing = reminders.find(r => r.id === reminderIdOf(bill));
+    const [title, date] = [reminderTitleOf(bill), bill.dueDate];
+    if (!addToCalendar) {
+        if (existing) onDeleteReminder(existing.id);
+    } else if (!existing) {
+        onSaveReminder({
+            id: reminderIdOf(bill),
+            title,
+            date,
+            time: '09:00',
+            type: 'Finance',
+            person: bill.category === 'family' ? 'Everyone' : 'Me',
+            completed: false,
+            propertyId: currentPropertyId,
+            repeat: 'none'
+        });
+    } else if (before) {
+        // Only what changed on the bill, so changes made in the calendar stay
+        const changes = {
+            ...(title !== reminderTitleOf(before) && { title }),
+            ...(date !== before.dueDate && { date }),
+        };
+        if (Object.keys(changes).length) onSaveReminder({ ...existing, ...changes });
+    }
+  };
+
   const handleSaveBill = () => {
+      if (!newBill.dueDate) {
+          alert(t('Please choose a date.'));
+          return;
+      }
       // Unified Add: If type is subscription, add to Subscriptions list
-      if (newBill.type === 'subscription') {
+      if (addsSubscription) {
           if (!newBill.title || !newBill.amount) {
               alert(t('Subscription name and amount cannot be empty'));
               return;
@@ -162,39 +233,28 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
               cost: newBill.amount,
               currency: newBill.currency || settings.currency,
               cycle: 'monthly', // Defaulting to monthly for quick add
-              renewalDate: newBill.dueDate!,
+              renewalDate: newBill.dueDate,
               icon: ''
           };
           onAddSubscription(subData);
       } else {
-          // Standard Bill
+          // Standard Bill. A changed one stays paid or unpaid, in its own home and tab.
+          const before = bills.find(b => b.id === editingId);
           const billData: Bill = {
-              id: Date.now().toString(),
+              id: before?.id ?? Date.now().toString(),
               type: newBill.type as any,
               title: newBill.title,
               amount: newBill.amount || 0,
               currency: newBill.currency || settings.currency,
-              dueDate: newBill.dueDate!,
-              isPaid: false,
-              propertyId: currentPropertyId,
+              dueDate: newBill.dueDate,
+              isPaid: before?.isPaid ?? false,
+              propertyId: before?.propertyId ?? currentPropertyId,
               imageUrl: newBill.imageUrl,
-              category: activeTab
+              category: before?.category ?? activeTab
           };
-          onAddBill(billData);
-
-          if (addToCalendar && newBill.dueDate) {
-              onAddReminder({
-                  id: Date.now().toString() + '_r',
-                  title: t('Bill: {name}', { name: [getTypeName(billData.type), billData.title].filter(Boolean).join(' ') }),
-                  date: billData.dueDate,
-                  time: '09:00',
-                  type: 'Finance',
-                  person: activeTab === 'family' ? 'Everyone' : 'Me',
-                  completed: false,
-                  propertyId: currentPropertyId,
-                  repeat: 'none'
-              });
-          }
+          if (before) onUpdateBill(billData);
+          else onAddBill(billData);
+          saveBillReminder(billData, before);
       }
 
       setIsModalOpen(false);
@@ -226,6 +286,8 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
 
     try {
       const result = await analyzeBillImage(image.split(',')[1], settings);
+      setEditingId(null);
+      setAddToCalendar(false);
       setNewBill({
         type: (result.type as any) || 'other',
         title: '',
@@ -341,7 +403,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
             <div className="text-center py-6 text-slate-600 text-sm glass rounded-2xl">{t('No pending bills')}</div>
         ) : (
             pendingBills.map(bill => (
-                <BillItem key={bill.id} bill={bill} getTypeColor={getTypeColor} getTypeName={getTypeName} onPayBill={onPayBill} onClick={() => setSelectedBill(bill)} getCurrencyDisplay={getCurrencyDisplay} />
+                <BillItem key={bill.id} bill={bill} getTypeColor={getTypeColor} getTypeName={getTypeName} onPayBill={() => onUpdateBill({ ...bill, isPaid: true })} onClick={() => setSelectedId(bill.id)} getCurrencyDisplay={getCurrencyDisplay} />
             ))
         )}
       </div>
@@ -365,7 +427,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
                   {expandedMonths[month] && (
                       <div className="px-4 pb-4 space-y-3 border-t border-slate-900/10 pt-3">
                         {historyByMonth[month].map(bill => (
-                             <BillItem key={bill.id} bill={bill} getTypeColor={getTypeColor} getTypeName={getTypeName} onPayBill={onPayBill} onClick={() => setSelectedBill(bill)} getCurrencyDisplay={getCurrencyDisplay} />
+                             <BillItem key={bill.id} bill={bill} getTypeColor={getTypeColor} getTypeName={getTypeName} onPayBill={() => onUpdateBill({ ...bill, isPaid: true })} onClick={() => setSelectedId(bill.id)} getCurrencyDisplay={getCurrencyDisplay} />
                         ))}
                       </div>
                   )}
@@ -376,7 +438,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
       </div>
 
       {/* Bill Detail Modal */}
-      <Modal isOpen={!!selectedBill} onClose={() => setSelectedBill(null)} title={t('Bill Details')}>
+      <Modal isOpen={!!selectedBill} onClose={() => setSelectedId(null)} title={t('Bill Details')}>
         {selectedBill && (
             <div className="space-y-5">
                 <div className="w-full glass-inset rounded-xl overflow-hidden relative flex items-center justify-center min-h-[160px]">
@@ -399,21 +461,62 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
                         <span className="font-bold text-2xl text-slate-800">{getCurrencyDisplay(selectedBill.currency)}{selectedBill.amount}</span>
                     </div>
                     {/* Payment Button if not subscription (subs are auto) */}
-                    {!selectedBill.id.startsWith('sub_') && !selectedBill.isPaid && (
+                    {!isSubscription(selectedBill) && !selectedBill.isPaid && (
                         <button 
-                            onClick={() => { onPayBill(selectedBill.id); setSelectedBill(prev => prev ? {...prev, isPaid: true} : null); }}
+                            onClick={() => onUpdateBill({ ...selectedBill, isPaid: true })}
                             className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold mt-2"
                         >
                             {t('Confirm Payment')}
                         </button>
                     )}
+                    {selectedBill.isPaid && (
+                        <div className="flex justify-between items-center gap-3">
+                            <span className="text-sm font-bold text-emerald-700">{t('Paid')}</span>
+                            <button 
+                                onClick={() => onUpdateBill({ ...selectedBill, isPaid: false })}
+                                className="glass-raised text-slate-800 px-4 py-2.5 rounded-xl text-sm font-medium flex items-center space-x-2"
+                            >
+                                <Undo2 size={16} />
+                                <span>{t('Set back to unpaid')}</span>
+                            </button>
+                        </div>
+                    )}
                 </div>
+                {isSubscription(selectedBill) ? (
+                    <div className="space-y-3">
+                        <p className="text-sm text-slate-700">{t('This is a subscription. Change or delete it on the Subscriptions page.')}</p>
+                        <button 
+                            onClick={() => onOpenSubscriptions(selectedBill.category)}
+                            className="w-full bg-indigo-600 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-indigo-900/20 flex items-center justify-center space-x-2"
+                        >
+                            <CreditCard size={18} />
+                            <span>{t('Open Subscriptions')}</span>
+                        </button>
+                    </div>
+                ) : (
+                    <div className="flex gap-3">
+                        <button 
+                            onClick={() => handleDelete(selectedBill)}
+                            className="flex-1 bg-red-50 text-red-600 py-3.5 rounded-xl font-bold flex items-center justify-center space-x-2"
+                        >
+                            <Trash2 size={18} />
+                            <span>{t('Delete')}</span>
+                        </button>
+                        <button 
+                            onClick={() => handleOpenEdit(selectedBill)}
+                            className="flex-1 glass-raised text-slate-800 py-3.5 rounded-xl font-bold flex items-center justify-center space-x-2"
+                        >
+                            <Edit3 size={18} />
+                            <span>{t('Edit')}</span>
+                        </button>
+                    </div>
+                )}
             </div>
         )}
       </Modal>
       
-      {/* Unified Add Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={t('Add Bill/Subscription')}>
+      {/* Unified Add/Edit Modal */}
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? t('Edit Bill') : t('Add Bill/Subscription')}>
          <div className="space-y-4">
             <div 
                 onClick={() => manualFileInputRef.current?.click()}
@@ -435,7 +538,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
                          <option value="water">{t('Water')}</option>
                          <option value="gas">{t('Gas')}</option>
                          <option value="internet">{t('Internet')}</option>
-                         <option value="subscription">{t('Subscription (Auto-add)')}</option>
+                         {(!editingId || newBill.type === 'subscription') && <option value="subscription">{editingId ? t('Subscription') : t('Subscription (Auto-add)')}</option>}
                          <option value="other">{t('Other')}</option>
                      </select>
                 </div>
@@ -455,23 +558,23 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
                 <input type="number" value={newBill.amount} onChange={e => setNewBill({...newBill, amount: parseFloat(e.target.value)})} className="w-full p-3 glass-field rounded-xl" />
             </div>
 
-            {newBill.type === 'subscription' && (
+            {addsSubscription && (
                  <div className="bg-indigo-500/10 p-3 rounded-xl text-xs text-indigo-700">
                      {t('Note: Adding a subscription here will automatically add it to the subscription list.')}
                  </div>
             )}
 
             <div>
-                 <label className="block text-xs font-medium text-slate-600 mb-1">{newBill.type === 'subscription' ? t('Service Name') : t('Note (Optional)')}</label>
-                 <input type="text" value={newBill.title} onChange={e => setNewBill({...newBill, title: e.target.value})} className="w-full p-3 glass-field rounded-xl" placeholder={newBill.type === 'subscription' ? t('e.g. Netflix') : ''} />
+                 <label className="block text-xs font-medium text-slate-600 mb-1">{addsSubscription ? t('Service Name') : t('Note (Optional)')}</label>
+                 <input type="text" value={newBill.title} onChange={e => setNewBill({...newBill, title: e.target.value})} className="w-full p-3 glass-field rounded-xl" placeholder={addsSubscription ? t('e.g. Netflix') : ''} />
             </div>
 
             <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{newBill.type === 'subscription' ? t('Next Renewal Date') : t('Due Date')}</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{addsSubscription ? t('Next Renewal Date') : t('Due Date')}</label>
                 <input type="date" value={newBill.dueDate} onChange={e => setNewBill({...newBill, dueDate: e.target.value})} className="w-full p-3 glass-field rounded-xl" />
             </div>
 
-            {newBill.type !== 'subscription' && (
+            {!addsSubscription && (
                 <div className="flex items-center space-x-3 bg-indigo-500/10 p-3 rounded-xl">
                     <input 
                         type="checkbox" 
@@ -510,11 +613,11 @@ const BillItem = ({ bill, getTypeColor, getTypeName, onPayBill, onClick, getCurr
         </div>
         <div className="text-right">
             <p className="font-bold text-lg text-slate-800">{getCurrencyDisplay(bill.currency)}{bill.amount}</p>
-            {bill.id.startsWith('sub_') ? (
+            {isSubscription(bill) ? (
                  <span className="text-[10px] text-pink-700 bg-pink-50 px-2 py-1 rounded-full">{t('Sub')}</span>
             ) : !bill.isPaid ? (
                  <button 
-                    onClick={(e) => { e.stopPropagation(); onPayBill(bill.id); }}
+                    onClick={(e) => { e.stopPropagation(); onPayBill(); }}
                     className="mt-1 text-xs bg-indigo-500/10 text-indigo-600 px-3 py-1 rounded-full font-bold"
                 >
                     {t('Pay')}

@@ -10,6 +10,7 @@ import { t } from '../services/i18n';
 
 interface SubscriptionsFeatureProps {
   subscriptions: Subscription[];
+  initialTab: Subscription['category'];
   onAddSubscription: (sub: Subscription) => void;
   onUpdateSubscription: (sub: Subscription) => void;
   onDeleteSubscription: (id: string) => void;
@@ -19,13 +20,14 @@ interface SubscriptionsFeatureProps {
 
 const SubscriptionsFeature: React.FC<SubscriptionsFeatureProps> = ({ 
     subscriptions, 
+    initialTab,
     onAddSubscription,
     onUpdateSubscription,
     onDeleteSubscription,
     onAIRequest,
     settings
 }) => {
-  const [activeTab, setActiveTab] = useState<'family' | 'personal'>('family');
+  const [activeTab, setActiveTab] = useState<'family' | 'personal'>(initialTab);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 

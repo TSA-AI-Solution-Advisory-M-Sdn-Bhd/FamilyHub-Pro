@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Property, Contact, ViewState, AppSettings, UserProfile } from '../types';
+import { Property, Contact, ViewState, AppSettings, UserProfile, Bill, Reminder, InventoryItem } from '../types';
 import { Home, Trash2, Plus, Users, ChevronRight, Settings, Mail, Loader2, Camera, Key, Globe, Coins, Brain } from 'lucide-react';
 import Modal from '../components/Modal';
 import InstallApp from '../components/InstallApp';
@@ -15,8 +15,12 @@ interface AdminFeatureProps {
     appSettings: AppSettings;
     userProfile: UserProfile;
     onAddProperty: (p: Property) => void;
+    onUpdateProperty: (p: Property) => void;
     onDeleteProperty: (id: string) => void;
+    /** What is deleted together with a home */
+    belongingsOf: (propertyId: string) => { bills: Bill[]; reminders: Reminder[]; items: InventoryItem[] };
     onInviteMember: (email: string, role: Contact['role']) => void;
+    onRemoveMember: (id: string) => void;
     onChangeView: (view: ViewState) => void;
     onUpdateSettings: (settings: AppSettings) => void;
 }
@@ -29,14 +33,18 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
     appSettings,
     userProfile,
     onAddProperty, 
+    onUpdateProperty,
     onDeleteProperty,
+    belongingsOf,
     onInviteMember,
+    onRemoveMember,
     onChangeView,
     onUpdateSettings
 }) => {
     // Property Modal State
-    const [isAddPropModalOpen, setIsAddPropModalOpen] = useState(false);
+    const [isPropModalOpen, setIsPropModalOpen] = useState(false);
     const [newProp, setNewProp] = useState({ name: '', address: '', imageUrl: '' });
+    const [editingId, setEditingId] = useState<string | null>(null);
     const propertyFileRef = useRef<HTMLInputElement>(null);
 
     // Invite Member Modal State
@@ -49,16 +57,49 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
     const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
     const [tempSettings, setTempSettings] = useState<AppSettings>(appSettings);
 
+    const handleOpenAddProperty = () => {
+        setEditingId(null);
+        setNewProp({ name: '', address: '', imageUrl: '' });
+        setIsPropModalOpen(true);
+    };
+
+    const handleOpenEditProperty = (p: Property) => {
+        setEditingId(p.id);
+        setNewProp({ name: tName(p.name), address: p.address || '', imageUrl: p.imageUrl || '' });
+        setIsPropModalOpen(true);
+    };
+
     const handleSaveProperty = () => {
         if (newProp.name) {
-            onAddProperty({
-                id: Date.now().toString(),
-                name: newProp.name,
+            const before = properties.find(p => p.id === editingId);
+            const property: Property = {
+                id: before?.id ?? Date.now().toString(),
+                // The sample home is saved in English and shown in each language, until someone renames it
+                name: before && newProp.name === tName(before.name) ? before.name : newProp.name,
                 address: newProp.address,
                 imageUrl: newProp.imageUrl
-            });
-            setIsAddPropModalOpen(false);
-            setNewProp({ name: '', address: '', imageUrl: '' });
+            };
+            if (before) onUpdateProperty(property);
+            else onAddProperty(property);
+            setIsPropModalOpen(false);
+        }
+    };
+
+    const handleDeleteProperty = () => {
+        const property = properties.find(p => p.id === editingId);
+        if (!property) return;
+        const { bills, reminders, items } = belongingsOf(property.id);
+        if (window.confirm(t('Delete {name} and everything that belongs to it? Family bills: {bills}, reminders: {reminders}, items: {items}. This cannot be undone.', {
+            name: tName(property.name), bills: bills.length, reminders: reminders.length, items: items.length,
+        }))) {
+            onDeleteProperty(property.id);
+            setIsPropModalOpen(false);
+        }
+    };
+
+    const handleRemoveMember = (contact: Contact) => {
+        if (window.confirm(t('Remove {name} from the family? Reminders and meeting notes keep the name.', { name: tName(contact.name) }))) {
+            onRemoveMember(contact.id);
         }
     };
 
@@ -151,7 +192,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                         <h3 className="font-bold text-slate-800">{t('Property Management')}</h3>
                     </div>
                     <button 
-                        onClick={() => setIsAddPropModalOpen(true)}
+                        onClick={() => handleOpenAddProperty()}
                         className="text-xs font-medium text-indigo-700 glass px-3 py-1.5 rounded-full"
                     >
                         {t('+ Add Property')}
@@ -159,7 +200,11 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                 </div>
                 <div className="space-y-3">
                     {properties.map(p => (
-                        <div key={p.id} className="glass p-4 rounded-2xl flex items-center">
+                        <div 
+                            key={p.id} 
+                            onClick={() => handleOpenEditProperty(p)}
+                            className="glass p-4 rounded-2xl flex items-center cursor-pointer hover:bg-white/70 transition-colors"
+                        >
                             <div className="w-12 h-12 rounded-lg glass-inset mr-3 overflow-hidden flex-shrink-0">
                                 {p.imageUrl ? (
                                     <img src={p.imageUrl} alt={tName(p.name)} className="w-full h-full object-cover" />
@@ -169,18 +214,12 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                                     </div>
                                 )}
                             </div>
-                            <div className="flex-1">
-                                <h4 className="font-bold text-slate-800 text-sm">{tName(p.name)}</h4>
+                            <div className="flex-1 min-w-0">
+                                {/* A button for the keyboard. The click is handled by the card. */}
+                                <h4 className="font-bold text-slate-800 text-sm"><button className="text-left">{tName(p.name)}</button></h4>
                                 <p className="text-xs text-slate-600 mt-0.5 max-w-[200px] truncate">{p.address || t('No address')}</p>
                             </div>
-                            {properties.length > 1 && (
-                                <button 
-                                    onClick={() => onDeleteProperty(p.id)}
-                                    className="p-2 text-slate-500 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors"
-                                >
-                                    <Trash2 size={16} />
-                                </button>
-                            )}
+                            <ChevronRight size={16} className="text-slate-500" />
                         </div>
                     ))}
                 </div>
@@ -206,7 +245,19 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                                         {c.email && <div className="text-[10px] text-slate-600">{c.email}</div>}
                                     </div>
                                 </div>
-                                <span className="text-[10px] glass-inset text-slate-600 px-2 py-1 rounded-md">{t('Member')}</span>
+                                <div className="flex items-center space-x-1">
+                                    <span className="text-[10px] glass-inset text-slate-600 px-2 py-1 rounded-md">{t('Member')}</span>
+                                    {/* The group chat has no role and stays */}
+                                    {c.role && (
+                                        <button 
+                                            onClick={() => handleRemoveMember(c)}
+                                            aria-label={t('Remove {name}', { name: tName(c.name) })}
+                                            className="p-2 text-slate-500 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                         ))}
                          <div className="border-t border-slate-900/10 pt-3 mt-2 text-center">
@@ -222,8 +273,8 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
             </section>
             </div>
 
-            {/* Add Property Modal */}
-            <Modal isOpen={isAddPropModalOpen} onClose={() => setIsAddPropModalOpen(false)} title={t('Add New Property')}>
+            {/* Add/Edit Property Modal */}
+            <Modal isOpen={isPropModalOpen} onClose={() => setIsPropModalOpen(false)} title={editingId ? t('Edit Property') : t('Add New Property')}>
                 <div className="space-y-4">
                     {/* Photo Upload */}
                     <div 
@@ -261,12 +312,23 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                             placeholder={t('Street / Unit')}
                         />
                     </div>
-                    <button 
-                        onClick={handleSaveProperty}
-                        className="w-full bg-indigo-600 text-white py-3.5 rounded-xl font-bold mt-2 shadow-lg shadow-indigo-900/20"
-                    >
-                        {t('Save')}
-                    </button>
+                    <div className="flex gap-3 pt-2">
+                        {editingId && properties.length > 1 && (
+                            <button 
+                                onClick={handleDeleteProperty}
+                                className="flex-1 bg-red-50 text-red-600 py-3.5 rounded-xl font-bold flex items-center justify-center space-x-2"
+                            >
+                                <Trash2 size={18} />
+                                <span>{t('Delete')}</span>
+                            </button>
+                        )}
+                        <button 
+                            onClick={handleSaveProperty}
+                            className="flex-[2] bg-indigo-600 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-indigo-900/20"
+                        >
+                            {t('Save')}
+                        </button>
+                    </div>
                 </div>
             </Modal>
             

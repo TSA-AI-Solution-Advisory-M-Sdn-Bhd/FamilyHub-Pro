@@ -517,6 +517,10 @@ const zh = {
   'Member': '成员',
   'Invite Family (Parents, Kids, Spouse)': '邀请家人（父母、孩子、配偶）',
   'Add New Property': '添加新房产',
+  'Edit Property': '编辑房产',
+  'Delete {name} and everything that belongs to it? Family bills: {bills}, reminders: {reminders}, items: {items}. This cannot be undone.': '要删除 {name} 和属于它的所有内容吗？家庭账单：{bills}，提醒：{reminders}，物品：{items}。删除后无法恢复。',
+  'Remove {name}': '移除 {name}',
+  'Remove {name} from the family? Reminders and meeting notes keep the name.': '要把 {name} 从家庭中移除吗？提醒和会议记录会保留这个名字。',
   'Add Property Photo': '添加房产照片',
   'Property Name': '房产名称',
   'e.g. Downtown Apartment': '例如：市区公寓',
@@ -589,6 +593,14 @@ const zh = {
   'Sub': '订阅',
   'Pay': '付款',
   'Paid': '已付',
+  'Edit Bill': '编辑账单',
+  'Edit': '编辑',
+  'Set back to unpaid': '改回未付',
+  'This is a subscription. Change or delete it on the Subscriptions page.': '这是一项订阅，请到“订阅”页面修改或删除。',
+  'Open Subscriptions': '打开订阅',
+  'Are you sure you want to delete this bill?': '确定要删除这张账单吗？',
+  'Are you sure you want to delete this bill and its calendar reminder?': '确定要删除这张账单和它的日历提醒吗？',
+  'Please choose a date.': '请选择日期。',
 
   // features/CalendarFeature.tsx
   'Never': '不重复',
@@ -614,6 +626,9 @@ const zh = {
   'Who is this for?': '为谁安排？',
   'Select Family Member...': '选择家庭成员…',
   'Save Event': '保存事项',
+  'Edit Event': '编辑事项',
+  'Are you sure you want to delete this reminder?': '确定要删除这项提醒吗？',
+  'This comes from the {page} page. Updating the calendar there puts the original back.': '这项来自“{page}”页面。在那里更新日历，会恢复原来的内容。',
 
   // features/ChatFeature.tsx
   'Check the electricity bill this month, it seems high.': '查一下这个月的电费，好像偏高。',

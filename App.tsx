@@ -180,14 +180,15 @@ const useStickyState = <T,>(key: string, defaultValue: T): [T, React.Dispatch<Re
 const App: React.FC = () => {
   const [currentView, setCurrentView] = useHashView();
   const [aiContextMode, setAiContextMode] = useState<'financial' | 'counselor'>('financial');
+  const [subscriptionTab, setSubscriptionTab] = useState<Subscription['category']>('family');
   
   // -- State Management (Synced with Supabase) --
-  const [properties, , addProperty, , deleteProperty] = useSyncedState<Property>('fh_properties', 'properties', MOCK_PROPERTIES);
+  const [properties, , addProperty, updateProperty, deleteProperty] = useSyncedState<Property>('fh_properties', 'properties', MOCK_PROPERTIES);
   const [reminders, setReminders, addReminder, updateReminder, removeReminder, saveReminder] = useSyncedState<Reminder>('fh_reminders', 'reminders', MOCK_REMINDERS);
-  const [bills, setBills, addBill, updateBill, ] = useSyncedState<Bill>('fh_bills', 'bills', MOCK_BILLS);
+  const [bills, setBills, addBill, updateBill, deleteBill] = useSyncedState<Bill>('fh_bills', 'bills', MOCK_BILLS);
   const [subscriptions, setSubscriptions, addSubscription, updateSubscription, deleteSubscription] = useSyncedState<Subscription>('fh_subscriptions', 'subscriptions', MOCK_SUBS);
   const [inventory, setInventory, addItem, updateItem, deleteItem] = useSyncedState<InventoryItem>('fh_inventory', 'inventory', MOCK_ITEMS);
-  const [contacts, setContacts, addContact, , ] = useSyncedState<Contact>('fh_contacts', 'contacts', MOCK_CONTACTS);
+  const [contacts, setContacts, addContact, , removeContact] = useSyncedState<Contact>('fh_contacts', 'contacts', MOCK_CONTACTS);
   
   const [meetingEntries, , , , removeMeetingEntry, saveMeetingEntry] = useSyncedState<MeetingEntry>('fh_meetings', 'meeting_entries', MOCK_MEETING_ENTRIES);
 
@@ -212,12 +213,23 @@ const App: React.FC = () => {
     if (r) updateReminder({ ...r, completed: !r.completed });
   };
 
-  const handlePayBill = (id: string) => {
-    const b = bills.find(b => b.id === id);
-    if (b) updateBill({ ...b, isPaid: true });
+  const openSubscriptions = (category: Subscription['category']) => {
+    setSubscriptionTab(category);
+    setCurrentView(ViewState.SUBSCRIPTIONS);
   };
 
+  /** What only shows while this home is selected. Personal bills belong to no home. */
+  const belongingsOf = (propertyId: string) => ({
+    bills: bills.filter(b => b.propertyId === propertyId && b.category === 'family'),
+    reminders: reminders.filter(r => r.propertyId === propertyId),
+    items: inventory.filter(i => i.propertyId === propertyId),
+  });
+
   const handleDeleteProperty = (id: string) => {
+    const belongings = belongingsOf(id);
+    belongings.bills.forEach(b => deleteBill(b.id));
+    belongings.reminders.forEach(r => removeReminder(r.id));
+    belongings.items.forEach(i => deleteItem(i.id));
     deleteProperty(id);
     if (currentPropertyId === id) {
         setCurrentPropertyId(properties.find(p => p.id !== id)?.id || '');
@@ -283,6 +295,8 @@ const App: React.FC = () => {
             reminders={reminders}
             onToggleReminder={toggleReminder}
             onAddReminder={addReminder}
+            onUpdateReminder={updateReminder}
+            onDeleteReminder={removeReminder}
             contacts={contacts}
             currentPropertyId={currentPropertyId}
           />
@@ -304,10 +318,14 @@ const App: React.FC = () => {
             subscriptions={subscriptions}
             currentPropertyId={currentPropertyId}
             properties={properties}
+            reminders={reminders}
             onAddBill={addBill}
+            onUpdateBill={updateBill}
+            onDeleteBill={deleteBill}
             onAddSubscription={addSubscription}
-            onPayBill={handlePayBill}
-            onAddReminder={addReminder}
+            onOpenSubscriptions={openSubscriptions}
+            onSaveReminder={saveReminder}
+            onDeleteReminder={removeReminder}
             onAIRequest={() => handleAIRequest('financial')}
             settings={appSettings}
           />
@@ -316,6 +334,7 @@ const App: React.FC = () => {
         return (
             <SubscriptionsFeature 
                 subscriptions={subscriptions} 
+                initialTab={subscriptionTab}
                 onAddSubscription={addSubscription}
                 onUpdateSubscription={updateSubscription}
                 onDeleteSubscription={deleteSubscription}
@@ -363,8 +382,11 @@ const App: React.FC = () => {
                 contacts={contacts}
                 appSettings={appSettings}
                 onAddProperty={addProperty}
+                onUpdateProperty={updateProperty}
                 onDeleteProperty={handleDeleteProperty}
+                belongingsOf={belongingsOf}
                 onInviteMember={handleInviteMember}
+                onRemoveMember={removeContact}
                 onChangeView={setCurrentView}
                 onUpdateSettings={handleUpdateSettings}
                 userProfile={userProfile}

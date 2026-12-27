@@ -519,6 +519,10 @@ const ms: Record<keyof typeof zh, string> = {
   'Member': 'Ahli',
   'Invite Family (Parents, Kids, Spouse)': 'Jemput Keluarga (Ibu bapa, Anak, Pasangan)',
   'Add New Property': 'Tambah Hartanah Baharu',
+  'Edit Property': 'Ubah Hartanah',
+  'Delete {name} and everything that belongs to it? Family bills: {bills}, reminders: {reminders}, items: {items}. This cannot be undone.': 'Padam {name} dan semua yang berkaitan dengannya? Bil keluarga: {bills}, peringatan: {reminders}, item: {items}. Tindakan ini tidak boleh dibatalkan.',
+  'Remove {name}': 'Buang {name}',
+  'Remove {name} from the family? Reminders and meeting notes keep the name.': 'Buang {name} daripada keluarga? Peringatan dan catatan mesyuarat masih menyimpan nama ini.',
   'Add Property Photo': 'Tambah Foto Hartanah',
   'Property Name': 'Nama Hartanah',
   'e.g. Downtown Apartment': 'cth. Pangsapuri Pusat Bandar',
@@ -591,6 +595,14 @@ const ms: Record<keyof typeof zh, string> = {
   'Sub': 'Langganan',
   'Pay': 'Bayar',
   'Paid': 'Dibayar',
+  'Edit Bill': 'Ubah Bil',
+  'Edit': 'Ubah',
+  'Set back to unpaid': 'Tukar kepada belum dibayar',
+  'This is a subscription. Change or delete it on the Subscriptions page.': 'Ini ialah langganan. Ubah atau padamnya di halaman Langganan.',
+  'Open Subscriptions': 'Buka Langganan',
+  'Are you sure you want to delete this bill?': 'Adakah anda pasti mahu memadam bil ini?',
+  'Are you sure you want to delete this bill and its calendar reminder?': 'Adakah anda pasti mahu memadam bil ini dan peringatan kalendarnya?',
+  'Please choose a date.': 'Sila pilih tarikh.',
 
   // features/CalendarFeature.tsx
   'Never': 'Tidak berulang',
@@ -616,6 +628,9 @@ const ms: Record<keyof typeof zh, string> = {
   'Who is this for?': 'Untuk siapa?',
   'Select Family Member...': 'Pilih Ahli Keluarga...',
   'Save Event': 'Simpan Acara',
+  'Edit Event': 'Ubah Acara',
+  'Are you sure you want to delete this reminder?': 'Adakah anda pasti mahu memadam peringatan ini?',
+  'This comes from the {page} page. Updating the calendar there puts the original back.': 'Ini datang dari halaman {page}. Jika kalendar dikemas kini di sana, kandungan asal akan kembali.',
 
   // features/ChatFeature.tsx
   'Check the electricity bill this month, it seems high.': 'Tolong semak bil elektrik bulan ini, nampak tinggi.',
