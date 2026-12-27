@@ -4,14 +4,14 @@ export const WORLD_CURRENCIES = [
   { code: 'EUR', name: 'Euro', symbol: '€' },
   { code: 'CNY', name: 'Chinese Yuan', symbol: '¥' },
   { code: 'GBP', name: 'British Pound', symbol: '£' },
-  { code: 'JPY', name: 'Japanese Yen', symbol: '¥' },
+  { code: 'JPY', name: 'Japanese Yen', symbol: 'JP¥' },
   { code: 'INR', name: 'Indian Rupee', symbol: '₹' },
   { code: 'CAD', name: 'Canadian Dollar', symbol: 'CA$' },
   { code: 'AUD', name: 'Australian Dollar', symbol: 'A$' },
   { code: 'CHF', name: 'Swiss Franc', symbol: 'CHF' },
   { code: 'HKD', name: 'Hong Kong Dollar', symbol: 'HK$' },
   { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' },
-  { code: 'SEK', name: 'Swedish Krona', symbol: 'kr' },
+  { code: 'SEK', name: 'Swedish Krona', symbol: 'SEK' },
   { code: 'KRW', name: 'South Korean Won', symbol: '₩' },
   { code: 'BRL', name: 'Brazilian Real', symbol: 'R$' },
   { code: 'RUB', name: 'Russian Ruble', symbol: '₽' },
@@ -19,7 +19,7 @@ export const WORLD_CURRENCIES = [
   { code: 'ZAR', name: 'South African Rand', symbol: 'R' },
   { code: 'TRY', name: 'Turkish Lira', symbol: '₺' },
   { code: 'NZD', name: 'New Zealand Dollar', symbol: 'NZ$' },
-  { code: 'NOK', name: 'Norwegian Krone', symbol: 'kr' },
+  { code: 'NOK', name: 'Norwegian Krone', symbol: 'NOK' },
   { code: 'AED', name: 'United Arab Emirates Dirham', symbol: 'د.إ' },
   { code: 'SAR', name: 'Saudi Riyal', symbol: '﷼' },
   { code: 'THB', name: 'Thai Baht', symbol: '฿' },
@@ -29,36 +29,10 @@ export const WORLD_CURRENCIES = [
   { code: 'PHP', name: 'Philippine Peso', symbol: '₱' },
   { code: 'PLN', name: 'Polish Złoty', symbol: 'zł' },
   { code: 'EGP', name: 'Egyptian Pound', symbol: 'E£' },
-  { code: 'ILS', name: 'Israeli New Shekel', symbol: '₪' }
+  { code: 'ILS', name: 'Israeli New Shekel', symbol: '₪' },
+  { code: 'BND', name: 'Brunei Dollar', symbol: 'B$' },
+  { code: 'TWD', name: 'New Taiwan Dollar', symbol: 'NT$' }
 ].sort((a, b) => a.code.localeCompare(b.code));
-
-export const WORLD_LANGUAGES = [
-  { code: 'en', name: 'English' },
-  { code: 'zh', name: 'Chinese (Simplified) - 中文' },
-  { code: 'es', name: 'Spanish - Español' },
-  { code: 'ar', name: 'Arabic - العربية' },
-  { code: 'hi', name: 'Hindi - हिन्दी' },
-  { code: 'bn', name: 'Bengali - বাংলা' },
-  { code: 'pt', name: 'Portuguese - Português' },
-  { code: 'ru', name: 'Russian - Русский' },
-  { code: 'ja', name: 'Japanese - 日本語' },
-  { code: 'de', name: 'German - Deutsch' },
-  { code: 'fr', name: 'French - Français' },
-  { code: 'ko', name: 'Korean - 한국어' },
-  { code: 'it', name: 'Italian - Italiano' },
-  { code: 'tr', name: 'Turkish - Türkçe' },
-  { code: 'vi', name: 'Vietnamese - Tiếng Việt' },
-  { code: 'th', name: 'Thai - ไทย' },
-  { code: 'id', name: 'Indonesian - Bahasa Indonesia' },
-  { code: 'ms', name: 'Malay - Bahasa Melayu' },
-  { code: 'fa', name: 'Persian - فارسی' },
-  { code: 'pl', name: 'Polish - Polski' },
-  { code: 'uk', name: 'Ukrainian - Українська' },
-  { code: 'nl', name: 'Dutch - Nederlands' },
-  { code: 'sv', name: 'Swedish - Svenska' },
-  { code: 'el', name: 'Greek - Ελληνικά' },
-  { code: 'he', name: 'Hebrew - עברית' }
-].sort((a, b) => a.name.localeCompare(b.name));
 
 export const getCurrencySymbol = (code: string) => {
   const curr = WORLD_CURRENCIES.find(c => c.code === code);

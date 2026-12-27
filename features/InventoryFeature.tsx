@@ -3,6 +3,7 @@ import { InventoryItem, Property } from '../types';
 import { Search, Plus, Filter, PackageOpen, Camera, Loader2, Image as ImageIcon, Trash2, Save, Lock, Users, Minus, MapPin } from 'lucide-react';
 import Modal from '../components/Modal';
 import { readImage } from '../services/image';
+import { Text, t, tName } from '../services/i18n';
 
 interface InventoryFeatureProps {
   items: InventoryItem[];
@@ -12,7 +13,7 @@ interface InventoryFeatureProps {
   onDeleteItem: (id: string) => void;
 }
 
-const CATEGORIES = [
+const CATEGORIES: { id: string; label: Text; icon: string }[] = [
   { id: 'Food', label: 'Food', icon: '🍎' },
   { id: 'Supplies', label: 'Supplies', icon: '🧻' },
   { id: 'Electronics', label: 'Electronics', icon: '💻' },
@@ -49,14 +50,14 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
       isPrivate: false
   });
 
-  const commonLocations = viewScope === 'public' 
+  const commonLocations: Text[] = viewScope === 'public' 
     ? ['Living Room', 'Kitchen', 'Bathroom', 'Garage', 'Storage']
     : ['My Bedroom', 'Desk', 'Wardrobe', 'Nightstand'];
 
   // Calculate all unique locations currently in use for the active scope + common defaults
   const availableItems = items.filter(i => i.propertyId === currentPropertyId && (viewScope === 'private' ? i.isPrivate : !i.isPrivate));
   const usedLocations = Array.from(new Set(availableItems.map(i => i.location))).filter(Boolean);
-  const displayLocations = Array.from(new Set([...commonLocations, ...usedLocations])).sort();
+  const displayLocations = Array.from(new Set<string>([...commonLocations, ...usedLocations])).sort((a, b) => tName(a).localeCompare(tName(b)));
   
   const filteredItems = items.filter(
     item => 
@@ -86,7 +87,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
               name: newItem.name,
               category: newItem.category!,
               quantity: newItem.quantity,
-              location: newItem.location || 'Uncategorized',
+              location: newItem.location || t('Uncategorized'),
               propertyId: currentPropertyId,
               imageUrl: newItem.imageUrl,
               isPrivate: newItem.isPrivate!
@@ -103,7 +104,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
   };
 
   const handleDelete = () => {
-    if (editingId && window.confirm('Are you sure you want to delete this item?')) {
+    if (editingId && window.confirm(t('Are you sure you want to delete this item?'))) {
         onDeleteItem(editingId);
         setIsModalOpen(false);
     }
@@ -118,7 +119,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
     readImage(file)
         .then(
             image => setNewItem(prev => ({ ...prev, imageUrl: image })),
-            () => alert("This image format is not supported by your browser.")
+            () => alert(t('This image format is not supported by your browser.'))
         )
         .finally(() => setIsUploading(false));
   };
@@ -131,18 +132,18 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
   return (
     <div className="p-4 pb-24 lg:p-8 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl font-bold text-slate-800">Inventory</h2>
+        <h2 className="text-xl font-bold text-slate-800">{t('Inventory')}</h2>
         <div className="flex glass-inset p-1 rounded-lg">
              <button 
                 onClick={() => { setViewScope('public'); setSelectedLocation(null); }}
-                aria-label="Public items"
+                aria-label={t('Public items')}
                 className={`p-2 rounded-md ${viewScope === 'public' ? 'glass-raised text-indigo-600' : 'text-slate-600'}`}
              >
                  <Users size={18} />
              </button>
              <button 
                 onClick={() => { setViewScope('private'); setSelectedLocation(null); }}
-                aria-label="My room items"
+                aria-label={t('My room items')}
                 className={`p-2 rounded-md ${viewScope === 'private' ? 'glass-raised text-indigo-600' : 'text-slate-600'}`}
              >
                  <Lock size={18} />
@@ -152,7 +153,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
 
       <div className="mb-4">
           <h3 className="text-sm font-bold text-slate-700 mb-2">
-              {viewScope === 'public' ? 'Public Items' : 'My Room Items'}
+              {viewScope === 'public' ? t('Public Items') : t('My Room Items')}
           </h3>
       </div>
 
@@ -161,14 +162,14 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" size={20} />
         <input 
             type="text" 
-            placeholder="Search items..." 
+            placeholder={t('Search items...')} 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full glass-field pl-10 pr-12 py-3 rounded-2xl text-slate-800"
         />
         <button 
             onClick={handleOpenAdd}
-            aria-label="Add item"
+            aria-label={t('Add item')}
             className="absolute right-2 top-1/2 -translate-y-1/2 bg-indigo-600 text-white w-8 h-8 rounded-lg flex items-center justify-center"
         >
             <Plus size={18} />
@@ -185,7 +186,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
                 : 'bg-white/60 text-slate-700 border border-white/70 hover:bg-white/90'
             }`}
         >
-            All Categories
+            {t('All Categories')}
         </button>
         {CATEGORIES.map(cat => (
             <button
@@ -198,7 +199,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
                 }`}
             >
                 <span>{cat.icon}</span>
-                <span>{cat.label}</span>
+                <span>{t(cat.label)}</span>
             </button>
         ))}
       </div>
@@ -214,7 +215,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
             }`}
         >
             <MapPin size={12} />
-            All Locations
+            {t('All Locations')}
         </button>
         {displayLocations.map(loc => (
             <button
@@ -227,7 +228,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
                 }`}
             >
                 <MapPin size={12} />
-                <span>{loc}</span>
+                <span>{tName(loc)}</span>
             </button>
         ))}
       </div>
@@ -249,7 +250,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
                     <span className="absolute top-2 right-2 bg-white/90 text-[10px] font-bold px-2 py-0.5 rounded-full text-slate-700">
                         x{item.quantity}
                     </span>
-                     <span className="absolute bottom-2 right-2 bg-white/90 text-[10px] px-1.5 py-0.5 rounded-full" title={item.category}>
+                     <span className="absolute bottom-2 right-2 bg-white/90 text-[10px] px-1.5 py-0.5 rounded-full" title={tName(item.category)}>
                         {getCategoryIcon(item.category)}
                     </span>
                     {item.isPrivate && (
@@ -260,16 +261,16 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
                 </div>
                 <h4 className="font-bold text-slate-800 text-sm mb-1">{item.name}</h4>
                 <div className="flex justify-between items-end mt-auto">
-                    <p className="text-[10px] text-slate-600 glass-inset px-2 py-1 rounded-md truncate max-w-[80px]">{item.location}</p>
-                    <span className="text-[10px] text-slate-600">{item.category}</span>
+                    <p className="text-[10px] text-slate-600 glass-inset px-2 py-1 rounded-md truncate max-w-[80px]">{tName(item.location)}</p>
+                    <span className="text-[10px] text-slate-600">{tName(item.category)}</span>
                 </div>
             </div>
         ))}
-        {filteredItems.length === 0 && <div className="col-span-full text-center text-slate-600 py-10 glass rounded-2xl">No items found</div>}
+        {filteredItems.length === 0 && <div className="col-span-full text-center text-slate-600 py-10 glass rounded-2xl">{t('No items found')}</div>}
       </div>
 
       {/* Add/Edit Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? "Edit Item" : "Add Item"}>
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? t('Edit Item') : t('Add Item')}>
         <div className="space-y-4">
             {/* Image Upload Area */}
             <div className="flex justify-center">
@@ -282,7 +283,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
                     ) : (
                         <>
                             {isUploading ? <Loader2 className="animate-spin text-slate-600" /> : <Camera className="text-slate-500 mb-2" size={32} />}
-                            <span className="text-xs text-slate-600">Take photo or upload</span>
+                            <span className="text-xs text-slate-600">{t('Take photo or upload')}</span>
                         </>
                     )}
                     <input 
@@ -296,19 +297,19 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
             </div>
 
             <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Item Name</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{t('Item Name')}</label>
                 <input 
                     type="text" 
                     value={newItem.name} 
                     onChange={(e) => setNewItem({...newItem, name: e.target.value})}
                     className="w-full glass-field p-3 rounded-xl"
-                    placeholder="e.g. AA Batteries"
+                    placeholder={t('e.g. AA Batteries')}
                 />
             </div>
             
             {/* Category Selector */}
             <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Category</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{t('Category')}</label>
                 <div className="grid grid-cols-3 gap-2">
                     {CATEGORIES.map(cat => (
                         <button
@@ -321,7 +322,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
                             }`}
                         >
                             <span className="text-lg mb-1">{cat.icon}</span>
-                            <span>{cat.label}</span>
+                            <span>{t(cat.label)}</span>
                         </button>
                     ))}
                 </div>
@@ -329,7 +330,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
 
             {/* Quantity Stepper */}
             <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Quantity</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{t('Quantity')}</label>
                 <div className="flex items-center space-x-4 glass-inset p-2 rounded-xl w-fit">
                     <button 
                         onClick={() => setNewItem({...newItem, quantity: Math.max(1, (newItem.quantity || 1) - 1)})}
@@ -348,22 +349,22 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
             </div>
 
              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Location ({viewScope === 'private' ? 'Private' : 'Public'})</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{viewScope === 'private' ? t('Location (private)') : t('Location (public)')}</label>
                 <input 
                     type="text" 
                     value={newItem.location} 
                     onChange={(e) => setNewItem({...newItem, location: e.target.value})}
                     className="w-full glass-field p-3 rounded-xl mb-2"
-                    placeholder="Type or select below"
+                    placeholder={t('Type or select below')}
                 />
                 <div className="flex flex-wrap gap-2">
                     {commonLocations.map(loc => (
                         <button 
                             key={loc}
-                            onClick={() => setNewItem({...newItem, location: loc})}
+                            onClick={() => setNewItem({...newItem, location: t(loc)})}
                             className="px-3 py-1 glass-inset text-slate-600 rounded-lg text-[10px] hover:bg-indigo-50 hover:text-indigo-600 transition-colors"
                         >
-                            {loc}
+                            {t(loc)}
                         </button>
                     ))}
                 </div>
@@ -376,7 +377,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
                         className="flex-1 bg-red-50 text-red-600 py-3.5 rounded-xl font-bold flex items-center justify-center space-x-2"
                     >
                         <Trash2 size={18} />
-                        <span>Delete</span>
+                        <span>{t('Delete')}</span>
                     </button>
                 )}
                 <button 
@@ -384,7 +385,7 @@ const InventoryFeature: React.FC<InventoryFeatureProps> = ({
                     className="flex-[2] bg-indigo-600 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-indigo-900/20 flex items-center justify-center space-x-2"
                 >
                     <Save size={18} />
-                    <span>Confirm</span>
+                    <span>{t('Confirm')}</span>
                 </button>
             </div>
         </div>

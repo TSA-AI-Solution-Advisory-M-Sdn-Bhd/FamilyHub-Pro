@@ -1,14 +1,18 @@
 import React from 'react';
 import { ViewState } from '../types';
-import { Home, Calendar, Package, Receipt, MessageCircle, Bot, CreditCard, PieChart, Settings, Landmark, UsersRound } from 'lucide-react';
+import { Home, Calendar, Package, Receipt, MessageCircle, Bot, CreditCard, PieChart, Settings, Landmark, UsersRound, LucideIcon } from 'lucide-react';
 import { viewToHash } from '../hooks/useHashView';
 import InstallApp from './InstallApp';
+import LanguageSelect from './LanguageSelect';
+import { Text, t } from '../services/i18n';
 
 interface NavigationProps {
   currentView: ViewState;
 }
 
-const PRIMARY_ITEMS = [
+interface NavItem { view: ViewState; icon: LucideIcon; label: Text }
+
+const PRIMARY_ITEMS: NavItem[] = [
   { view: ViewState.HOME, icon: Home, label: 'Home' },
   { view: ViewState.CALENDAR, icon: Calendar, label: 'Calendar' },
   { view: ViewState.INVENTORY, icon: Package, label: 'Inventory' },
@@ -18,7 +22,7 @@ const PRIMARY_ITEMS = [
 ];
 
 // On phones these are reached from the Home screen
-const SECONDARY_ITEMS = [
+const SECONDARY_ITEMS: NavItem[] = [
   { view: ViewState.SUBSCRIPTIONS, icon: CreditCard, label: 'Subscriptions' },
   { view: ViewState.MEETING, icon: UsersRound, label: 'Family Meeting' },
   { view: ViewState.TAX, icon: Landmark, label: 'Income Tax' },
@@ -28,7 +32,7 @@ const SECONDARY_ITEMS = [
 
 /** Phones and tablets */
 export const BottomNav: React.FC<NavigationProps> = ({ currentView }) => (
-  <nav aria-label="Main" className="lg:hidden fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-w-lg mx-auto glass-chrome rounded-3xl z-30">
+  <nav aria-label={t('Main')} className="lg:hidden fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-w-lg mx-auto glass-chrome rounded-3xl z-30">
     <div className="flex justify-around items-center h-16 px-1">
       {PRIMARY_ITEMS.map(item => {
         const isActive = currentView === item.view;
@@ -42,7 +46,7 @@ export const BottomNav: React.FC<NavigationProps> = ({ currentView }) => (
             }`}
           >
             <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-            <span className="text-[10px] mt-1 font-medium">{item.label}</span>
+            <span className="text-[10px] mt-1 font-medium whitespace-nowrap">{t(item.label)}</span>
           </a>
         );
       })}
@@ -51,8 +55,8 @@ export const BottomNav: React.FC<NavigationProps> = ({ currentView }) => (
 );
 
 /** Desktop */
-export const Sidebar: React.FC<NavigationProps> = ({ currentView }) => {
-  const renderItem = (item: typeof PRIMARY_ITEMS[number]) => {
+export const Sidebar: React.FC<NavigationProps & { language: string; onChangeLanguage: (code: string) => void }> = ({ currentView, language, onChangeLanguage }) => {
+  const renderItem = (item: NavItem) => {
     const isActive = currentView === item.view;
     return (
       <a
@@ -64,21 +68,24 @@ export const Sidebar: React.FC<NavigationProps> = ({ currentView }) => {
         }`}
       >
         <item.icon size={20} strokeWidth={isActive ? 2.5 : 2} />
-        {item.label}
+        {t(item.label)}
       </a>
     );
   };
 
   return (
-    <nav aria-label="Main" className="hidden lg:flex flex-col w-60 shrink-0 my-4 ml-4 glass-chrome rounded-3xl p-4 overflow-y-auto">
+    <nav aria-label={t('Main')} className="hidden lg:flex flex-col w-60 shrink-0 my-4 ml-4 glass-chrome rounded-3xl p-4 overflow-y-auto">
       <a href={viewToHash(ViewState.HOME)} className="flex items-center gap-3 px-3 py-2 mb-6">
         <img src="/favicon.svg" alt="" className="w-9 h-9" />
-        <span className="font-bold text-slate-800">FamilyHub Pro</span>
+        <span className="font-bold text-slate-800">{t('FamilyHub Pro')}</span>
       </a>
       <div className="space-y-1">{PRIMARY_ITEMS.map(renderItem)}</div>
       <hr className="my-4 border-slate-900/10" />
       <div className="space-y-1">{SECONDARY_ITEMS.map(renderItem)}</div>
-      <div className="mt-auto pt-6"><InstallApp /></div>
+      <div className="mt-auto pt-6 space-y-3">
+        <LanguageSelect value={language} onChange={onChangeLanguage} className="w-full" />
+        <InstallApp />
+      </div>
     </nav>
   );
 };

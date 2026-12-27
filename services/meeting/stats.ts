@@ -1,9 +1,11 @@
 import { Bill, MeetingEntry, Reminder, Subscription } from '../../types';
+import { Rates, convert } from '../rates';
+import { Text, formatDate, t, tName } from '../i18n';
 
-export const SPENDING_TYPES: Record<string, string> = {
+export const SPENDING_TYPES: Record<string, Text> = {
   electricity: 'Electricity', water: 'Water', gas: 'Gas', internet: 'Internet', subscription: 'Subscriptions', other: 'Other bills',
 };
-export const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString('en-GB', { month: 'short' }));
+export const monthName = (month: number) => formatDate(new Date(2000, month, 1), { month: 'short' });
 
 export interface SpendingRow { topic: string; label: string; before: number; now: number; planned: number | null }
 
@@ -15,7 +17,10 @@ export interface YearStats {
   /** Months with bills in both years. Only these are compared. */
   compared: { count: number; first: number; last: number; difference: number } | null;
   unpaid: number;
-  otherCurrencies: number;
+  /** True when bills in another currency are in the totals */
+  converted: boolean;
+  /** Currencies left out because their rate has not loaded */
+  missing: string[];
   reminders: { type: string; done: number }[];
   remindersDone: number;
   remindersOpen: number;
@@ -23,18 +28,27 @@ export interface YearStats {
 
 /** What the app already knows about the year. Personal bills and subscriptions stay out of it. */
 export const yearStats = (
-  year: number, currency: string, bills: Bill[], subscriptions: Subscription[], reminders: Reminder[], entries: MeetingEntry[],
+  year: number, currency: string, rates: Rates | null, bills: Bill[], subscriptions: Subscription[], reminders: Reminder[], entries: MeetingEntry[],
 ): YearStats => {
   const family = bills.filter(bill => bill.category === 'family');
   const inYear = (date: string, wanted: number) => date?.startsWith(`${wanted}-`);
   // Subscriptions are counted from their own list, at today's price
-  const counted = family.filter(bill => bill.currency === currency && bill.type !== 'subscription');
+  const counted = family.filter(bill => bill.type !== 'subscription');
+  const missing = new Set<string>();
+  let converted = false;
+  // Both years at today's rates, so a change of the exchange rate does not look like a change in spending
+  const inCurrency = (amount: number, from: string) => {
+    const value = convert(rates, { amount: Number(amount) || 0, currency: from }, currency);
+    if (value === null) missing.add(from);
+    else if (from !== currency) converted = true;
+    return value ?? 0;
+  };
   const amounts = (wanted: number) => counted.filter(bill => inYear(bill.dueDate, wanted))
-    .map(bill => ({ type: bill.type as string, month: Number(bill.dueDate.slice(5, 7)) - 1, amount: Number(bill.amount) || 0 }));
+    .map(bill => ({ type: bill.type as string, month: Number(bill.dueDate.slice(5, 7)) - 1, amount: inCurrency(bill.amount, bill.currency) }));
   const [now, before] = [amounts(year), amounts(year - 1)];
   const sum = (list: { amount: number }[]) => list.reduce((total, item) => total + item.amount, 0);
 
-  const months = MONTHS.map((_, month) => ({
+  const months = Array.from({ length: 12 }, (_, month) => ({
     now: sum(now.filter(item => item.month === month)), before: sum(before.filter(item => item.month === month)),
   }));
   const shared = months.flatMap((month, i) => (month.now && month.before ? [i] : []));
@@ -44,11 +58,11 @@ export const yearStats = (
   };
 
   const perYear = sum(subscriptions
-    .filter(subscription => subscription.category === 'family' && subscription.currency === currency)
-    .map(subscription => ({ amount: (Number(subscription.cost) || 0) * (subscription.cycle === 'monthly' ? 12 : 1) })));
+    .filter(subscription => subscription.category === 'family')
+    .map(subscription => ({ amount: inCurrency(subscription.cost, subscription.currency) * (subscription.cycle === 'monthly' ? 12 : 1) })));
   const plan = new Map(entries.filter(entry => entry.kind === 'budget' && entry.year === year - 1).map(entry => [entry.topic, entry.amount]));
   const rows = Object.entries(SPENDING_TYPES).map(([topic, label]) => ({
-    topic, label,
+    topic, label: t(label),
     before: sum(before.filter(item => item.type === topic)),
     now: topic === 'subscription' ? perYear : sum(now.filter(item => item.type === topic)),
     planned: plan.get(topic) ?? null,
@@ -61,7 +75,7 @@ export const yearStats = (
     months, rows, compared,
     total: sum(now), totalBefore: sum(before),
     unpaid: family.filter(bill => inYear(bill.dueDate, year) && !bill.isPaid).length,
-    otherCurrencies: family.filter(bill => inYear(bill.dueDate, year) && bill.currency !== currency).length,
+    converted, missing: [...missing],
     reminders: types.map(type => ({ type, done: done.filter(reminder => (reminder.type || 'Other') === type).length })).sort((a, b) => b.done - a.done),
     remindersDone: done.length,
     remindersOpen: past.length - done.length,
@@ -77,7 +91,7 @@ export const budgetRows = (year: number, stats: YearStats, entries: MeetingEntry
   return [
     ...known.map(row => ({ topic: row.topic, label: row.label, last: row.now, plan: plan.find(entry => entry.topic === row.topic)?.amount ?? null })),
     ...plan.filter(entry => !known.some(row => row.topic === entry.topic))
-      .map(entry => ({ topic: entry.topic, label: SPENDING_TYPES[entry.topic] ?? entry.topic, last: 0, plan: entry.amount })),
+      .map(entry => ({ topic: entry.topic, label: SPENDING_TYPES[entry.topic] ? t(SPENDING_TYPES[entry.topic]) : tName(entry.topic), last: 0, plan: entry.amount })),
   ];
 };
 /** Rows without a plan stay at this year's amount */

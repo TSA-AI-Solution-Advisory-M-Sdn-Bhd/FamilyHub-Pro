@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { t } from '../services/i18n';
 
 interface ModalProps {
   isOpen: boolean;
@@ -28,7 +29,7 @@ const Dialog: React.FC<Omit<ModalProps, 'isOpen'>> = ({ onClose, title, children
     >
       <div className="flex justify-between items-center mb-6">
         <h3 className="text-xl font-bold text-slate-800">{title}</h3>
-        <button onClick={onClose} aria-label="Close" className="p-2 glass-inset rounded-full text-slate-600 hover:bg-white/70">
+        <button onClick={onClose} aria-label={t('Close')} className="p-2 glass-inset rounded-full text-slate-600 hover:bg-white/70">
           <X size={20} />
         </button>
       </div>

@@ -1,25 +1,45 @@
-// Malaysian personal income tax rules for resident individuals without a
-// business (Form BE). To add a year, add an entry to TAX_YEARS.
+// Malaysian personal income tax rules for resident individuals: Form BE
+// without a business, Form B with one. Items are written with their Form BE
+// numbers; taxRules() turns them into Form B's. To add a year, add an entry to
+// TAX_YEARS.
 //
-// Sources, checked on 24 December 2026:
+// Sources, checked on 24 to 27 December 2026:
 //   Reliefs YA 2025   https://www.hasil.gov.my/en/individu/pelepasan-cukai/
 //   Rates             https://www.hasil.gov.my/en/individu/kadar-cukai/
 //   Rebates           https://www.hasil.gov.my/en/individu/rebat/
 //   Form BE notes     https://ef.hasil.gov.my/eBE2026/Pdf/Nota_BE.pdf
+//   Form B            https://www.hasil.gov.my/wp-content/uploads/form_b2025_2.pdf
+//   Form B notes      https://www.hasil.gov.my/wp-content/uploads/explanatorynotes_b2025_1.pdf
+//   Worksheet HK-1    https://www.hasil.gov.my/wp-content/uploads/working_sheet_2.pdf
+//   Due dates 2026    https://www.hasil.gov.my/en/borang/program-memfail-borang-nyata/
 //   Changes YA 2026   https://belanjawan.mof.gov.my/pdf/belanjawan2026/ucapan/lampiran-cukai.pdf (appendices 1-7)
 //   Changes YA 2027   https://belanjawan.mof.gov.my/pdf/belanjawan2027/ucapan/ub27.pdf (Lampiran II)
+
+import { TaxFormType } from '../../types';
+import { Text, locale, t } from '../i18n';
 
 export const LINKS = {
   myTax: 'https://mytax.hasil.gov.my',
   pay: 'https://byrhasil.hasil.gov.my/',
   reliefs: 'https://www.hasil.gov.my/en/individu/pelepasan-cukai/',
   rates: 'https://www.hasil.gov.my/en/individu/kadar-cukai/',
+  exchangeRates: 'https://www.hasil.gov.my/en/antarabangsa/kadar-tukaran-wang-asing/',
+  foreignIncome: 'https://www.hasil.gov.my/wp-content/uploads/20240620-guidelines-tax-treatment-in-relation-to-income-received-from-abroad-amendment-june-2024.pdf',
   rebates: 'https://www.hasil.gov.my/en/individu/rebat/',
   declare: 'https://www.hasil.gov.my/en/individu/lapor-pendapatan/',
   whoPays: 'https://www.hasil.gov.my/en/individu/pengenalan-cukai-pendapatan-individu/',
   programme: 'https://www.hasil.gov.my/en/borang/program-memfail-borang-nyata/',
   forms: 'https://www.hasil.gov.my/en/muat-turun-borang/muat-turun-borang-individu/',
   notes: 'https://ef.hasil.gov.my/eBE2026/Pdf/Nota_BE.pdf',
+  notesB: 'https://www.hasil.gov.my/wp-content/uploads/explanatorynotes_b2025_1.pdf',
+  worksheets: 'https://www.hasil.gov.my/wp-content/uploads/working_sheet_2.pdf',
+  cp500: 'https://www.hasil.gov.my/en/individu/bayaran/bayaran-pendahuluan-anggaran-cukai/',
+  cp502Notes: 'https://www.hasil.gov.my/media/3xsnlhj3/cp502-explanatory-notes.pdf',
+  cp204: 'https://www.hasil.gov.my/en/syarikat/anggaran-cukai/',
+  companyPayment: 'https://www.hasil.gov.my/en/syarikat/pembayaran-cukai-syarikat/pembayaran-cukai/',
+  smallCompanies: 'https://www.hasil.gov.my/en/syarikat/sme/',
+  employer: 'https://www.hasil.gov.my/en/majikan/tanggungjawab-majikan/',
+  employerForms: 'https://www.hasil.gov.my/en/muat-turun-borang/muat-turun-borang-majikan/',
   refund: 'https://www.hasil.gov.my/en/individu/bayaran/cukai-terlebih-bayar/',
   news: 'https://www.hasil.gov.my/en/pengumuman-kenyataan-media/',
   contact: 'https://www.hasil.gov.my/en/hubungi-kami/',
@@ -29,7 +49,7 @@ export const LINKS = {
 
 export interface TaxField {
   id: string;
-  code: string; // Item number on Form BE
+  code: string; // Item number on the form
   label: string;
   help?: string;
   kind: 'money' | 'count' | 'flag';
@@ -38,28 +58,56 @@ export interface TaxField {
 }
 
 export interface ReliefGroup {
-  code: string;
+  id: string; // Item number on Form BE, whichever form is used
+  code: string; // Item number on the form
   title: string;
   cap: number; // Most that counts for the whole group
   note?: string;
   fields: TaxField[];
 }
 
-export interface TaxYear {
+export interface FieldGroup { title: string; note?: string; fields: TaxField[] }
+
+interface ReliefChild { id: string; code: string; label: string; amount: number }
+
+// The rules are written in English below. taxRules() returns them in the app's language.
+type Field = Omit<TaxField, 'label' | 'help'> & { label: Text; help?: Text };
+type Group = Omit<ReliefGroup, 'id' | 'title' | 'note' | 'fields'> & { title: Text; note?: Text; fields: Field[] };
+type BusinessPart = { title: Text; note?: Text; fields: Field[] };
+type Child = Omit<ReliefChild, 'label'> & { label: Text };
+
+interface Year {
   year: number;
   selfRelief: number;
   /** [upper bound of the band, rate in %], lowest band first */
   bands: [number, number][];
-  income: TaxField[];
-  reliefs: ReliefGroup[];
-  dueDate: string;
-  graceDate: string;
+  income: Field[];
+  reliefs: Group[];
+  /** [due date, last day e-Filing is accepted] */
+  due: Record<TaxFormType, [string, string]>;
   /** Shown wherever the year's rules are not final yet */
-  caution?: string;
+  caution?: Text;
 }
 
-const money = (id: string, code: string, label: string, extra: Partial<TaxField> = {}): TaxField => ({ id, code, label, kind: 'money', ...extra });
-const claim = (id: string, code: string, label: string, extra: Partial<TaxField> = {}): TaxField => money(id, code, label, { receipts: true, ...extra });
+/** The rules of one year for one form, with that form's item numbers */
+export interface TaxYear extends Pick<Year, 'year' | 'selfRelief' | 'bands'> {
+  caution?: string;
+  form: TaxFormType;
+  dueDate: string;
+  graceDate: string;
+  income: TaxField[];
+  business: FieldGroup[]; // Empty on Form BE
+  spouse: TaxField[];
+  donations: TaxField[];
+  reliefs: ReliefGroup[];
+  children: ReliefChild[];
+  credits: TaxField[];
+  /** The form's number for an item of Form BE */
+  item: (code: string) => string;
+}
+
+const money = (id: string, code: string, label: Text, extra: Partial<Field> = {}): Field => ({ id, code, label, kind: 'money', ...extra });
+const claim = (id: string, code: string, label: Text, extra: Partial<Field> = {}): Field => money(id, code, label, { receipts: true, ...extra });
 
 export const DIVIDEND_FREE = 100_000; // Above this, dividends are taxed at 2%
 export const DIVIDEND_RATE = 0.02;
@@ -73,26 +121,62 @@ const BANDS_2023: [number, number][] = [
   [400_000, 25], [600_000, 26], [2_000_000, 28], [Infinity, 30],
 ];
 
-const INCOME_2025: TaxField[] = [
+const INCOME_2025: Field[] = [
   money('employment', 'B1', 'Employment income', { help: 'Total taxable pay on your EA form: salary, bonus, allowances and benefits.' }),
   { id: 'employers', code: 'B1a', label: 'Number of employments', kind: 'count' },
   money('dividends', 'B2', 'Malaysian dividends received', { help: 'Enter the full amount. The first RM100,000 is left out for you; the rest is taxed at 2%.' }),
   money('rent', 'B3', 'Rental income', { help: 'After expenses you may deduct, such as assessment, quit rent and repairs.' }),
   money('otherIncome', 'B4', 'Interest, royalties, pension and other income', { help: 'Leave out tax-exempt income, such as interest from licensed Malaysian banks.' }),
-  money('foreignIncome', 'B5', 'Taxable foreign income brought into Malaysia', { help: 'Usually 0: individuals are exempt until 31 December 2036, except partnership business income.' }),
+  money('foreignIncome', 'B5', 'Taxable foreign income brought into Malaysia', { help: 'Usually 0: income that was taxed abroad is exempt until 31 December 2036, except from a partnership business.' }),
 ];
 
 /** Only for joint assessment in this person's name */
-export const SPOUSE_INCOME: TaxField[] = [
-  money('spouseTotal', 'B11', 'Spouse’s total income (B10 on their form)'),
-  money('spouseDividends', 'B11a', 'Spouse’s dividends (B2 on their form)'),
-  money('spouseAggregate', 'B11b', 'Spouse’s aggregate income (B6 on their form)'),
+const SPOUSE_INCOME: Field[] = [
+  money('spouseTotal', 'B11', 'Spouse’s total income', { help: 'Item B10 on their Form BE, or B21 on their Form B.' }),
+  money('spouseDividends', 'B11a', 'Spouse’s dividends', { help: 'Item B2 on their Form BE, or B8 on their Form B.' }),
+  money('spouseAggregate', 'B11b', 'Spouse’s aggregate income', { help: 'Item B6 on their Form BE, or B12 on their Form B.' }),
 ];
 
-const DONATIONS_LIMITED = 'Limited to 10% of your aggregate income, together with the other F2 items.';
-export const DONATIONS: TaxField[] = [
+// Form B only. Part N of the form and worksheet HK-1.
+const BUSINESS: BusinessPart[] = [
+  { title: 'Main business: sales and stock', fields: [
+    money('bizSales', 'N3', 'Sales or turnover', { help: 'Everything you invoiced or sold in the year, before expenses.' }),
+    money('bizOtherIncome', 'N13', 'Other business income', { help: 'Not interest, dividends or rent: they go under other income below.' }),
+    money('bizOpeningStock', 'N4', 'Stock at the start of the year'),
+    claim('bizPurchases', 'N5', 'Purchases and cost of production'),
+    money('bizClosingStock', 'N6', 'Stock at the end of the year'),
+  ] },
+  { title: 'Main business: expenses', note: 'Only what was spent wholly on the business. File receipts under these items on the Receipts tab.', fields: [
+    claim('bizInterest', 'N15', 'Loan interest'),
+    claim('bizSalaries', 'N16', 'Salaries and wages', { help: 'Your staff, not yourself.' }),
+    claim('bizRent', 'N17', 'Rental and lease'),
+    claim('bizContract', 'N18', 'Contract and subcontracts'),
+    claim('bizCommission', 'N19', 'Commissions'),
+    claim('bizBadDebts', 'N20', 'Bad debts'),
+    claim('bizTravel', 'N21', 'Travelling and transport'),
+    claim('bizRepairs', 'N22', 'Repairs and maintenance'),
+    claim('bizPromotion', 'N23', 'Promotion and advertisement'),
+    claim('bizOther', 'N24', 'Other expenses'),
+  ] },
+  { title: 'Main business: tax adjustments', fields: [
+    money('bizDisallowed', 'N27', 'Expenses above that tax law does not allow', { help: 'Added back to your profit: depreciation, your own salary and drawings, private costs, fines, donations, buying equipment.' }),
+    money('bizAllowances', 'HK-1 K4', 'Capital allowances', { help: 'For equipment and vehicles, this year’s plus what was left from earlier years. Used only up to your profit; the rest is carried forward.' }),
+  ] },
+  { title: 'Other businesses, partnerships and losses', fields: [
+    { id: 'businesses', code: 'B1a', label: 'Number of businesses', kind: 'count' },
+    money('otherBusiness', 'B1', 'Taxable income of your other businesses', { help: 'Work each one out on its own worksheet HK-1. Leave out businesses that made a loss.' }),
+    money('partnership', 'B2', 'Your share of partnership income', { help: 'From the CP30 the partnership gives you.' }),
+    { id: 'partnerships', code: 'B2a', label: 'Number of partnerships', kind: 'count' },
+    money('foreignBusiness', 'B3', 'Foreign business and partnership income brought into Malaysia'),
+    money('lossForward', 'B5', 'Business losses from earlier years', { help: 'Only count against business income, for up to 10 years.' }),
+    money('otherLoss', 'B15', 'This year’s loss from other businesses and partnerships', { help: 'A loss of the main business is added for you.' }),
+  ] },
+];
+
+const DONATIONS_LIMITED: Text = 'The four gifts of this kind together count up to 10% of your aggregate income.';
+const DONATIONS: Field[] = [
   claim('giftGovernment', 'F1', 'Money given to the government or a local authority'),
-  claim('giftApproved', 'F2a', 'Money given to approved institutions or funds', { help: `Needs a receipt with an LHDN approval number. ${DONATIONS_LIMITED}` }),
+  claim('giftApproved', 'F2a', 'Money given to approved institutions or funds', { help: 'Needs a receipt with an LHDN approval number. The four gifts of this kind together count up to 10% of your aggregate income.' }),
   claim('giftSports', 'F2b', 'Money given to approved sports activities', { help: DONATIONS_LIMITED }),
   claim('giftNational', 'F2c', 'Gifts to approved projects of national interest', { help: DONATIONS_LIMITED }),
   claim('giftWakaf', 'F2d', 'Wakaf, or endowment to a public university', { help: DONATIONS_LIMITED }),
@@ -103,7 +187,7 @@ export const DONATIONS: TaxField[] = [
   claim('giftGallery', 'F7', 'Paintings given to the National or a state art gallery'),
 ];
 
-const RELIEFS_2025: ReliefGroup[] = [
+const RELIEFS_2025: Year['reliefs'] = [
   { code: 'G2', title: 'Parents and grandparents', cap: 8_000, note: 'They must live in Malaysia, be treated here, and have a doctor’s confirmation.', fields: [
     claim('parentsMedical', 'G2(i)', 'Medical, dental, special needs or carer'),
     claim('parentsCheckup', 'G2(ii)', 'Full medical check-up and vaccination', { limit: 1_000 }),
@@ -172,7 +256,7 @@ const RELIEFS_2025: ReliefGroup[] = [
 ];
 
 /** G16: relief per child, and how the claim is split between parents */
-export const CHILDREN: { id: string; code: string; label: string; amount: number }[] = [
+const CHILDREN: Child[] = [
   { id: 'childUnder18', code: 'G16a', label: 'Under 18', amount: 2_000 },
   { id: 'childPreUni', code: 'G16b', label: '18 or over, full-time A-Level, matriculation or certificate', amount: 2_000 },
   { id: 'childStudying', code: 'G16b', label: '18 or over, in higher education', amount: 8_000 },
@@ -181,9 +265,9 @@ export const CHILDREN: { id: string; code: string; label: string; amount: number
 ];
 export const halfClaim = (id: string) => `${id}Half`;
 
-export const CREDITS: TaxField[] = [
+const CREDITS: Field[] = [
   money('pcb', 'B27', 'Monthly tax deduction (PCB / MTD)', { help: 'On your EA form. For joint assessment, add your spouse’s.' }),
-  money('cp500', 'B27', 'Instalments you paid (CP500)'),
+  money('cp500', 'B27', 'Instalments you paid (CP500)', { help: 'For this year of assessment only, not old tax.' }),
   money('agentTax', 'B27', '2% deducted from agent commission (section 107D)'),
   claim('zakat', 'B21', 'Zakat and fitrah paid'),
   claim('umrahLevy', 'B21', 'Departure levy for umrah or pilgrimage', { help: 'Two trips in a lifetime. Not for hajj.' }),
@@ -191,9 +275,9 @@ export const CREDITS: TaxField[] = [
   money('foreignTax', 'B24', 'Foreign tax credit (sections 132 and 133)'),
 ];
 
-const patchGroup = (groups: ReliefGroup[], code: string, patch: (group: ReliefGroup) => ReliefGroup) =>
+const patchGroup = (groups: Group[], code: string, patch: (group: Group) => Group) =>
   groups.map(group => (group.code === code ? patch(group) : group));
-const relabel = (id: string, change: Partial<TaxField>) => (group: ReliefGroup): ReliefGroup =>
+const relabel = (id: string, change: Partial<Field>) => (group: Group): Group =>
   ({ ...group, fields: group.fields.map(field => (field.id === id ? { ...field, ...change } : field)) });
 
 let reliefs2026 = RELIEFS_2025;
@@ -214,10 +298,10 @@ reliefs2026 = [...reliefs2026, { code: 'New', title: 'Malaysian attractions and 
   claim('tourism', 'New', 'Museums, theme parks, national parks, zoos, arts and culture programmes'),
 ] }];
 
-export const TAX_YEARS: Record<number, TaxYear> = {
+const TAX_YEARS: Record<number, Year> = {
   2025: {
     year: 2025, selfRelief: 9_000, bands: BANDS_2023, income: INCOME_2025, reliefs: RELIEFS_2025,
-    dueDate: '2026-04-30', graceDate: '2026-05-15',
+    due: { BE: ['2026-04-30', '2026-05-15'], B: ['2026-06-30', '2026-07-15'] },
   },
   2026: {
     year: 2026, selfRelief: 9_000, bands: BANDS_2023, reliefs: reliefs2026,
@@ -225,27 +309,62 @@ export const TAX_YEARS: Record<number, TaxYear> = {
       ...INCOME_2025,
       money('llpProfit', 'New', 'Profit received from an LLP (PLT)', { help: 'Enter the full amount. Only the part above RM100,000 is taxed, at 2%.' }),
     ],
-    dueDate: '2027-04-30', graceDate: '2027-05-15',
-    caution: 'LHDN has not published its YA 2026 relief list, filing form or 2027 filing programme yet. These rules are the YA 2025 list plus the Budget 2026 changes, and item numbers follow Form BE 2025.',
+    due: { BE: ['2027-04-30', '2027-05-15'], B: ['2027-06-30', '2027-07-15'] },
+    caution: 'LHDN has not published its YA 2026 relief list, filing form or 2027 filing programme yet. These rules are the YA 2025 list plus the Budget 2026 changes, and item numbers follow the 2025 form.',
   },
 };
 
-/** The return being prepared: this year's, or the latest one with rules */
-export const currentTaxYear = () => {
-  const latest = Math.max(...Object.keys(TAX_YEARS).map(Number));
-  return Math.min(new Date().getFullYear(), latest);
+// Form B puts business income first and adds a part, so most numbers move
+const FORM_B_ITEMS: Record<string, string> = {
+  A6: 'A7', B1: 'B7', B1a: 'B7a', B2: 'B8', B3: 'B9', B4: 'B10', B5: 'B11', B6: 'B12', B9: 'B18', B10: 'B21',
+  B11: 'B22', B11a: 'B22a', B11b: 'B22b', B12: 'B23', B13: 'B24', B14: 'B25', B16: 'B27', B17a: 'B28a', B17b: 'B28b',
+  B19: 'B30', B21: 'B32', B22: 'B33', B23: 'B34', B24: 'B35', B27: 'B38', B28: 'B39',
+};
+const formBItem = (code: string) =>
+  FORM_B_ITEMS[code] ?? code.replace(/[FG](?=\d)/g, part => (part === 'F' ? 'G' : 'H')); // Donations and reliefs
+
+const buildRules = (year: number, form: TaxFormType): TaxYear => {
+  const { due, ...base } = TAX_YEARS[year];
+  const item = (code: string) => (code === 'New' ? t('New') : form === 'B' ? formBItem(code) : code); // Items without a number yet
+  const fields = (items: Field[]) => items.map((field): TaxField => ({ ...field, code: item(field.code), label: t(field.label), help: field.help && t(field.help) }));
+  return {
+    ...base, caution: base.caution && t(base.caution), form, item, dueDate: due[form][0], graceDate: due[form][1],
+    income: fields(base.income), spouse: fields(SPOUSE_INCOME), donations: fields(DONATIONS), credits: fields(CREDITS),
+    children: CHILDREN.map(child => ({ ...child, code: item(child.code), label: t(child.label) })),
+    // Its numbers are already those of Form B
+    business: form === 'B' ? BUSINESS.map(({ title, note, fields: own }) => ({
+      title: t(title), note: note && t(note), fields: own.map(field => ({ ...field, label: t(field.label), help: field.help && t(field.help) })),
+    })) : [],
+    reliefs: base.reliefs.map(group => ({
+      ...group, id: group.code, code: item(group.code), title: t(group.title), note: group.note && t(group.note), fields: fields(group.fields),
+    })),
+  };
 };
 
+const cache = new Map<string, TaxYear>();
+export const taxRules = (year: number, form: TaxFormType = 'BE'): TaxYear => {
+  const key = `${year}${form}${locale()}`;
+  if (!cache.has(key)) cache.set(key, buildRules(year, form));
+  return cache.get(key)!;
+};
+
+/** Years the app has rules for, latest first */
+export const TAX_YEAR_LIST = Object.keys(TAX_YEARS).map(Number).sort((a, b) => b - a);
+
+/** The return being prepared: this year's, or the latest one with rules */
+export const currentTaxYear = () => Math.min(new Date().getFullYear(), TAX_YEAR_LIST[0]);
+
 export const allFields = (rules: TaxYear): TaxField[] => [
-  ...rules.income, ...SPOUSE_INCOME, ...DONATIONS, ...rules.reliefs.flatMap(group => group.fields), ...CREDITS,
-  ...CHILDREN.flatMap(child => [
-    { id: child.id, code: child.code, label: `Children, full claim: ${child.label}`, kind: 'count' as const },
-    { id: halfClaim(child.id), code: child.code, label: `Children, 50% claim: ${child.label}`, kind: 'count' as const },
+  ...rules.business.flatMap(group => group.fields),
+  ...rules.income, ...rules.spouse, ...rules.donations, ...rules.reliefs.flatMap(group => group.fields), ...rules.credits,
+  ...rules.children.flatMap(child => [
+    { id: child.id, code: child.code, label: t('Children, full claim: {child}', { child: child.label }), kind: 'count' as const },
+    { id: halfClaim(child.id), code: child.code, label: t('Children, 50% claim: {child}', { child: child.label }), kind: 'count' as const },
   ]),
 ];
 
 /** Plain facts for the LHDN page and the assistant */
-export const CHANGES_2026 = [
+export const CHANGES_2026: Text[] = [
   'New relief up to RM1,000 for entrance fees to attractions and arts or culture programmes.',
   'Childcare relief of RM3,000 also covers registered after-school care, for children up to 12.',
   'Vaccination relief covers every vaccine approved by NPRA.',
@@ -254,7 +373,7 @@ export const CHANGES_2026 = [
   'The RM2,500 EV and food waste relief also covers food waste grinders and home CCTV.',
   'Profit from an LLP (PLT) above RM100,000 is taxed at 2%.',
 ];
-export const UPCOMING_CHANGES = [
+export const UPCOMING_CHANGES: Text[] = [
   'Personal relief goes up from RM9,000 to RM12,000.',
   'RM70,001–100,000 is taxed at 18% instead of 19%, and RM100,001–150,000 at 24% instead of 25%.',
   'The 30% top rate starts above RM1 million instead of RM2 million.',

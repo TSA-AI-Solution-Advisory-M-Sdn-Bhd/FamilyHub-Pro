@@ -5,7 +5,11 @@ import { analyzeBillImage } from '../services/geminiService';
 import { readImage } from '../services/image';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import Modal from '../components/Modal';
-import { WORLD_CURRENCIES, getCurrencySymbol } from '../constants';
+import { getCurrencySymbol } from '../constants';
+import { formatMoney, sumIn, useRates } from '../services/rates';
+import { Text, formatDate, t } from '../services/i18n';
+import CurrencySelect from '../components/CurrencySelect';
+import RateNote from '../components/RateNote';
 
 interface BillsFeatureProps {
   bills: Bill[];
@@ -31,7 +35,7 @@ const getTypeColor = (type: string) => {
 };
 
 const getTypeName = (type: string) => {
-  const map: Record<string, string> = {
+  const map: Record<string, Text> = {
       electricity: 'Electric',
       water: 'Water',
       gas: 'Gas',
@@ -39,7 +43,7 @@ const getTypeName = (type: string) => {
       subscription: 'Subscription',
       other: 'Other'
   };
-  return map[type] || type;
+  return map[type] ? t(map[type]) : type;
 };
 
 const BillsFeature: React.FC<BillsFeatureProps> = ({ 
@@ -97,10 +101,12 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
   const pendingBills = [...filteredBills.filter(b => !b.isPaid), ...projectedSubBills].sort((a,b) => a.dueDate.localeCompare(b.dueDate));
   const historyBills = filteredBills.filter(b => b.isPaid).sort((a, b) => new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime());
 
-  // Chart Logic (Simplified: Summing amounts regardless of currency for visual approx)
-  const currentSubTotal = subscriptions
+  // Chart: every amount in the app's currency, at today's rates
+  const rates = useRates([...filteredBills, ...projectedSubBills].some(b => b.currency !== settings.currency));
+  const totalOf = (items: { amount: number; currency: string }[]) => Math.round(sumIn(rates, items, settings.currency).amount * 100) / 100;
+  const currentSubTotal = totalOf(subscriptions
     .filter(s => s.category === activeTab)
-    .reduce((acc, s) => acc + (s.cycle === 'monthly' ? s.cost : s.cost/12), 0);
+    .map(s => ({ currency: s.currency, amount: s.cycle === 'monthly' ? s.cost : s.cost / 12 })));
 
   const historyByMonth = historyBills.reduce((acc, bill) => {
       const month = bill.dueDate.substring(0, 7); // YYYY-MM
@@ -110,17 +116,18 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
   }, {} as Record<string, Bill[]>);
 
   const monthlyData = Object.keys(historyByMonth).sort().slice(-6).map(month => ({
-      name: month,
-      amount: historyByMonth[month].reduce((sum, b) => sum + b.amount, 0),
+      name: formatDate(`${month}-01`, { month: 'short' }),
+      amount: totalOf(historyByMonth[month]),
       subs: currentSubTotal, 
       type: undefined as string | undefined
   }));
 
   const chartData = monthlyData.length > 0 ? monthlyData : pendingBills.map(b => ({
     name: getTypeName(b.type),
-    amount: b.amount,
+    amount: totalOf([b]),
     type: b.type as string | undefined
   }));
+  const chartItems = monthlyData.length > 0 ? [...historyBills, ...projectedSubBills] : pendingBills;
 
   const toggleMonth = (month: string) => {
       setExpandedMonths(prev => ({...prev, [month]: !prev[month]}));
@@ -145,7 +152,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
       // Unified Add: If type is subscription, add to Subscriptions list
       if (newBill.type === 'subscription') {
           if (!newBill.title || !newBill.amount) {
-              alert("Subscription name and amount cannot be empty");
+              alert(t('Subscription name and amount cannot be empty'));
               return;
           }
           const subData: Subscription = {
@@ -178,7 +185,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
           if (addToCalendar && newBill.dueDate) {
               onAddReminder({
                   id: Date.now().toString() + '_r',
-                  title: `Bill: ${getTypeName(billData.type)} ${billData.title || ''}`,
+                  title: t('Bill: {name}', { name: [getTypeName(billData.type), billData.title].filter(Boolean).join(' ') }),
                   date: billData.dueDate,
                   time: '09:00',
                   type: 'Finance',
@@ -206,7 +213,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
     try {
       image = await readImage(file);
     } catch {
-      setUploadError("This image format is not supported by your browser.");
+      setUploadError(t('This image format is not supported by your browser.'));
       setIsUploading(false);
       return;
     }
@@ -230,7 +237,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
       });
       setIsModalOpen(true);
     } catch (err) {
-      setUploadError("Cannot clearly recognize bill content. Please ensure good lighting.");
+      setUploadError(t('Cannot clearly recognize bill content. Please ensure good lighting.'));
     } finally {
       setIsUploading(false);
     }
@@ -245,13 +252,13 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
     <div className="p-4 pb-24 lg:p-8 space-y-6 max-w-6xl mx-auto">
       {/* Header */}
       <div className="flex justify-between items-center">
-        <h2 className="text-xl font-bold text-slate-800">Bill Management</h2>
+        <h2 className="text-xl font-bold text-slate-800">{t('Bill Management')}</h2>
          <button 
             onClick={onAIRequest}
             className="flex items-center space-x-1 text-xs font-bold glass text-indigo-700 px-3 py-1.5 rounded-full"
         >
             <Bot size={14} />
-            <span>AI Plan</span>
+            <span>{t('AI Plan')}</span>
         </button>
       </div>
 
@@ -262,13 +269,13 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
             onClick={() => setActiveTab('family')}
             className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'family' ? 'glass-raised text-slate-800 ' : 'text-slate-600'}`}
           >
-              Family Bills
+              {t('Family Bills')}
           </button>
           <button 
             onClick={() => setActiveTab('personal')}
             className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'personal' ? 'glass-raised text-slate-800 ' : 'text-slate-600'}`}
           >
-              Personal Bills
+              {t('Personal Bills')}
           </button>
       </div>
 
@@ -276,14 +283,14 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
       <div className="flex justify-end space-x-2">
             <button 
                 onClick={handleManualAdd}
-                aria-label="Add bill"
+                aria-label={t('Add bill')}
                 className="w-10 h-10 rounded-xl glass text-slate-700 flex items-center justify-center font-bold active:scale-95 transition-transform"
             >
                 <Plus size={20} />
             </button>
             <label className="bg-indigo-600 text-white px-4 py-2 rounded-xl flex items-center space-x-2 text-sm font-medium shadow-lg shadow-indigo-900/20 cursor-pointer active:scale-95 transition-transform">
                 {isUploading ? <Loader2 className="animate-spin" size={16}/> : <Camera size={16} />}
-                <span>{isUploading ? 'Scanning' : 'Scan Bill'}</span>
+                <span>{isUploading ? t('Scanning') : t('Scan Bill')}</span>
                 <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleFileUpload(e, false)} disabled={isUploading} />
             </label>
       </div>
@@ -299,38 +306,39 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
       <div className="space-y-6 lg:space-y-0 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-8">
       {/* Expense Chart */}
       <div className="glass p-4 rounded-2xl h-64 lg:h-80 flex flex-col">
-        <h3 className="text-sm font-medium text-slate-600 mb-4">{monthlyData.length > 0 ? 'Monthly Expenses' : 'Pending Distribution'}</h3>
+        <h3 className="text-sm font-medium text-slate-600 mb-4">{monthlyData.length > 0 ? t('Monthly Expenses') : t('Pending Distribution')}</h3>
         <div className="flex-1 min-h-0">
         <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData}>
                 <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis hide />
-                <Tooltip cursor={{fill: 'transparent'}} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)'}} />
-                <Bar dataKey="amount" fill="#6366f1" radius={[0, 0, 4, 4]} stackId="a" barSize={30}>
+                <Tooltip formatter={value => formatMoney({ amount: Number(value), currency: settings.currency })} cursor={{fill: 'transparent'}} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)'}} />
+                <Bar dataKey="amount" name={t('Bills')} fill="#6366f1" radius={[0, 0, 4, 4]} stackId="a" barSize={30}>
                      {monthlyData.length === 0 && chartData.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.type ? getTypeColor(entry.type) : '#6366f1'} />
                     ))}
                 </Bar>
                 {/* Stack active subscription costs on top if showing history */}
                 {monthlyData.length > 0 && (
-                    <Bar dataKey="subs" fill="#ec4899" radius={[4, 4, 0, 0]} stackId="a" barSize={30} />
+                    <Bar dataKey="subs" name={t('Subs')} fill="#ec4899" radius={[4, 4, 0, 0]} stackId="a" barSize={30} />
                 )}
             </BarChart>
         </ResponsiveContainer>
         </div>
         {monthlyData.length > 0 && (
             <div className="flex justify-center space-x-4 mt-2 text-[10px] text-slate-600">
-                <div className="flex items-center"><span className="w-2 h-2 bg-indigo-500 rounded-full mr-1"></span>Bills</div>
-                <div className="flex items-center"><span className="w-2 h-2 bg-pink-500 rounded-full mr-1"></span>Subs</div>
+                <div className="flex items-center"><span className="w-2 h-2 bg-indigo-500 rounded-full mr-1"></span>{t('Bills')}</div>
+                <div className="flex items-center"><span className="w-2 h-2 bg-pink-500 rounded-full mr-1"></span>{t('Subs')}</div>
             </div>
         )}
+        <RateNote total={sumIn(rates, chartItems, settings.currency)} className="text-[10px] text-slate-600 mt-2 text-center" />
       </div>
 
       {/* Pending Bills */}
       <div className="space-y-4 lg:col-start-2 lg:row-start-1 lg:row-span-2">
-        <h3 className="text-lg font-bold text-slate-800">Pending Bills (Inc. Subs)</h3>
+        <h3 className="text-lg font-bold text-slate-800">{t('Pending Bills (Inc. Subs)')}</h3>
         {pendingBills.length === 0 ? (
-            <div className="text-center py-6 text-slate-600 text-sm glass rounded-2xl">No pending bills</div>
+            <div className="text-center py-6 text-slate-600 text-sm glass rounded-2xl">{t('No pending bills')}</div>
         ) : (
             pendingBills.map(bill => (
                 <BillItem key={bill.id} bill={bill} getTypeColor={getTypeColor} getTypeName={getTypeName} onPayBill={onPayBill} onClick={() => setSelectedBill(bill)} getCurrencyDisplay={getCurrencyDisplay} />
@@ -340,8 +348,8 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
 
       {/* History Bills (Accordion) */}
       <div className="space-y-4 pt-4 lg:pt-0">
-          <h3 className="text-lg font-bold text-slate-800">History</h3>
-          {Object.keys(historyByMonth).length === 0 && <div className="text-center py-6 text-slate-600 text-sm glass rounded-2xl">No history records</div>}
+          <h3 className="text-lg font-bold text-slate-800">{t('History')}</h3>
+          {Object.keys(historyByMonth).length === 0 && <div className="text-center py-6 text-slate-600 text-sm glass rounded-2xl">{t('No history records')}</div>}
           {Object.keys(historyByMonth).sort().reverse().map(month => (
               <div key={month} className="glass rounded-2xl overflow-hidden">
                   <div 
@@ -349,8 +357,8 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
                     className="flex justify-between items-center p-4 cursor-pointer hover:bg-white/70"
                   >
                       <div className="flex items-center space-x-3">
-                        <span className="font-bold text-slate-800">{month}</span>
-                        <span className="text-xs text-slate-600 glass-inset px-2 py-0.5 rounded-full">{historyByMonth[month].length} Items</span>
+                        <span className="font-bold text-slate-800">{formatDate(`${month}-01`, { month: 'long', year: 'numeric' })}</span>
+                        <span className="text-xs text-slate-600 glass-inset px-2 py-0.5 rounded-full">{t('{count} Items', { count: historyByMonth[month].length })}</span>
                       </div>
                       {expandedMonths[month] ? <ChevronUp size={20} className="text-slate-600" /> : <ChevronDown size={20} className="text-slate-600" />}
                   </div>
@@ -368,26 +376,26 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
       </div>
 
       {/* Bill Detail Modal */}
-      <Modal isOpen={!!selectedBill} onClose={() => setSelectedBill(null)} title="Bill Details">
+      <Modal isOpen={!!selectedBill} onClose={() => setSelectedBill(null)} title={t('Bill Details')}>
         {selectedBill && (
             <div className="space-y-5">
                 <div className="w-full glass-inset rounded-xl overflow-hidden relative flex items-center justify-center min-h-[160px]">
                     {selectedBill.imageUrl ? (
-                        <img src={selectedBill.imageUrl} alt="Bill Receipt" className="w-full h-auto max-h-[350px] object-contain" />
+                        <img src={selectedBill.imageUrl} alt={t('Bill Receipt')} className="w-full h-auto max-h-[350px] object-contain" />
                     ) : (
                         <div className="py-8 text-slate-600 text-xs flex flex-col items-center">
                             <div className="w-12 h-12 glass-raised rounded-full flex items-center justify-center mb-2"><ReceiptIcon type={selectedBill.type} /></div>
-                            <span>No Digital Receipt</span>
+                            <span>{t('No Digital Receipt')}</span>
                         </div>
                     )}
                 </div>
                 <div className="glass-inset p-4 rounded-xl space-y-3">
                     <div className="flex justify-between items-center border-b border-slate-900/10 pb-2">
-                        <span className="text-sm text-slate-600">Type</span>
+                        <span className="text-sm text-slate-600">{t('Type')}</span>
                         <span className="font-bold text-slate-700">{getTypeName(selectedBill.type)}</span>
                     </div>
                     <div className="flex justify-between items-center border-b border-slate-900/10 pb-2">
-                        <span className="text-sm text-slate-600">Amount</span>
+                        <span className="text-sm text-slate-600">{t('Amount')}</span>
                         <span className="font-bold text-2xl text-slate-800">{getCurrencyDisplay(selectedBill.currency)}{selectedBill.amount}</span>
                     </div>
                     {/* Payment Button if not subscription (subs are auto) */}
@@ -396,7 +404,7 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
                             onClick={() => { onPayBill(selectedBill.id); setSelectedBill(prev => prev ? {...prev, isPaid: true} : null); }}
                             className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold mt-2"
                         >
-                            Confirm Payment
+                            {t('Confirm Payment')}
                         </button>
                     )}
                 </div>
@@ -405,64 +413,61 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
       </Modal>
       
       {/* Unified Add Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Add Bill/Subscription">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={t('Add Bill/Subscription')}>
          <div className="space-y-4">
             <div 
                 onClick={() => manualFileInputRef.current?.click()}
                 className="h-32 glass-inset rounded-xl border-2 border-dashed flex items-center justify-center text-slate-600 cursor-pointer overflow-hidden"
             >
-                {newBill.imageUrl ? <img src={newBill.imageUrl} className="h-full w-full object-cover" /> : <div className="flex flex-col items-center"><ImageIcon /><span className="text-xs mt-1">Upload Photo (Optional)</span></div>}
+                {newBill.imageUrl ? <img src={newBill.imageUrl} className="h-full w-full object-cover" /> : <div className="flex flex-col items-center"><ImageIcon /><span className="text-xs mt-1">{t('Upload Photo (Optional)')}</span></div>}
                 <input ref={manualFileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleFileUpload(e, true)} />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
                 <div>
-                     <label className="block text-xs font-medium text-slate-600 mb-1">Type</label>
+                     <label className="block text-xs font-medium text-slate-600 mb-1">{t('Type')}</label>
                      <select 
                         value={newBill.type}
                         onChange={(e) => setNewBill({...newBill, type: e.target.value as any})}
                         className="w-full glass-field p-3 rounded-xl"
                      >
-                         <option value="electricity">Electric</option>
-                         <option value="water">Water</option>
-                         <option value="gas">Gas</option>
-                         <option value="internet">Internet</option>
-                         <option value="subscription">Subscription (Auto-add)</option>
-                         <option value="other">Other</option>
+                         <option value="electricity">{t('Electric')}</option>
+                         <option value="water">{t('Water')}</option>
+                         <option value="gas">{t('Gas')}</option>
+                         <option value="internet">{t('Internet')}</option>
+                         <option value="subscription">{t('Subscription (Auto-add)')}</option>
+                         <option value="other">{t('Other')}</option>
                      </select>
                 </div>
                 <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Currency</label>
-                     <select 
-                        value={newBill.currency}
-                        onChange={(e) => setNewBill({...newBill, currency: e.target.value})}
+                    <label className="block text-xs font-medium text-slate-600 mb-1">{t('Currency')}</label>
+                     <CurrencySelect
+                        aria-label={t('Currency')}
+                        value={newBill.currency || settings.currency}
+                        onChange={currency => setNewBill({...newBill, currency})}
                         className="w-full glass-field p-3 rounded-xl"
-                     >
-                        {WORLD_CURRENCIES.map(curr => (
-                            <option key={curr.code} value={curr.code}>{curr.code} - {curr.name}</option>
-                        ))}
-                     </select>
+                     />
                 </div>
             </div>
 
             <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Amount</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{t('Amount')}</label>
                 <input type="number" value={newBill.amount} onChange={e => setNewBill({...newBill, amount: parseFloat(e.target.value)})} className="w-full p-3 glass-field rounded-xl" />
             </div>
 
             {newBill.type === 'subscription' && (
                  <div className="bg-indigo-500/10 p-3 rounded-xl text-xs text-indigo-700">
-                     Note: Adding a subscription here will automatically add it to the subscription list.
+                     {t('Note: Adding a subscription here will automatically add it to the subscription list.')}
                  </div>
             )}
 
             <div>
-                 <label className="block text-xs font-medium text-slate-600 mb-1">{newBill.type === 'subscription' ? 'Service Name' : 'Note (Optional)'}</label>
-                 <input type="text" value={newBill.title} onChange={e => setNewBill({...newBill, title: e.target.value})} className="w-full p-3 glass-field rounded-xl" placeholder={newBill.type === 'subscription' ? 'e.g. Netflix' : ''} />
+                 <label className="block text-xs font-medium text-slate-600 mb-1">{newBill.type === 'subscription' ? t('Service Name') : t('Note (Optional)')}</label>
+                 <input type="text" value={newBill.title} onChange={e => setNewBill({...newBill, title: e.target.value})} className="w-full p-3 glass-field rounded-xl" placeholder={newBill.type === 'subscription' ? t('e.g. Netflix') : ''} />
             </div>
 
             <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{newBill.type === 'subscription' ? 'Next Renewal Date' : 'Due Date'}</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{newBill.type === 'subscription' ? t('Next Renewal Date') : t('Due Date')}</label>
                 <input type="date" value={newBill.dueDate} onChange={e => setNewBill({...newBill, dueDate: e.target.value})} className="w-full p-3 glass-field rounded-xl" />
             </div>
 
@@ -477,12 +482,12 @@ const BillsFeature: React.FC<BillsFeatureProps> = ({
                     />
                     <label htmlFor="reminder-toggle" className="text-sm font-medium text-indigo-900 flex items-center">
                         <CalendarCheck size={16} className="mr-2"/>
-                        Add to Calendar Reminder
+                        {t('Add to Calendar Reminder')}
                     </label>
                 </div>
             )}
 
-            <button onClick={handleSaveBill} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold mt-2">Save</button>
+            <button onClick={handleSaveBill} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold mt-2">{t('Save')}</button>
          </div>
       </Modal>
     </div>
@@ -506,16 +511,16 @@ const BillItem = ({ bill, getTypeColor, getTypeName, onPayBill, onClick, getCurr
         <div className="text-right">
             <p className="font-bold text-lg text-slate-800">{getCurrencyDisplay(bill.currency)}{bill.amount}</p>
             {bill.id.startsWith('sub_') ? (
-                 <span className="text-[10px] text-pink-700 bg-pink-50 px-2 py-1 rounded-full">Sub</span>
+                 <span className="text-[10px] text-pink-700 bg-pink-50 px-2 py-1 rounded-full">{t('Sub')}</span>
             ) : !bill.isPaid ? (
                  <button 
                     onClick={(e) => { e.stopPropagation(); onPayBill(bill.id); }}
                     className="mt-1 text-xs bg-indigo-500/10 text-indigo-600 px-3 py-1 rounded-full font-bold"
                 >
-                    Pay
+                    {t('Pay')}
                 </button>
             ) : (
-                <span className="text-[10px] text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">Paid</span>
+                <span className="text-[10px] text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">{t('Paid')}</span>
             )}
         </div>
     </div>

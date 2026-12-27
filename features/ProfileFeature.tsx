@@ -1,8 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { UserProfile, Bill, AppSettings, Reminder } from '../types';
-import { Wallet, Target, Bot, ChevronRight, Globe } from 'lucide-react';
+import { UserProfile, Bill, AppSettings, IncomeData, Reminder } from '../types';
+import { Bot, ChevronRight } from 'lucide-react';
 import PersonalAssistantWidget from '../components/PersonalAssistantWidget';
-import { WORLD_LANGUAGES, getCurrencySymbol } from '../constants';
+import MoneyCard from '../components/income/MoneyCard';
+import LanguageSelect from '../components/LanguageSelect';
+import RateNote from '../components/RateNote';
+import { monthlyTotals } from '../services/income';
+import { formatMoney, sumIn, useRates } from '../services/rates';
+import { t } from '../services/i18n';
 
 interface ProfileFeatureProps {
     profile: UserProfile;
@@ -13,6 +18,11 @@ interface ProfileFeatureProps {
     onAddBill: (bill: Bill) => void;
     onAddReminder: (reminder: Reminder) => void;
     currentPropertyId: string;
+    income: IncomeData;
+    onChangeIncome: (income: IncomeData) => void;
+    onOpenSettings: () => void;
+    onOpenTax: () => void;
+    onChangeLanguage: (code: string) => void;
 }
 
 const ProfileFeature: React.FC<ProfileFeatureProps> = ({ 
@@ -23,47 +33,42 @@ const ProfileFeature: React.FC<ProfileFeatureProps> = ({
     settings,
     onAddBill,
     onAddReminder,
-    currentPropertyId
+    currentPropertyId,
+    income,
+    onChangeIncome,
+    onOpenSettings,
+    onOpenTax,
+    onChangeLanguage
 }) => {
     const [isEditing, setIsEditing] = useState(false);
     
-    // Use string state for inputs to allow empty values (deleting 0)
-    const [incomeInput, setIncomeInput] = useState(profile.monthlyIncome.toString());
-    const [targetInput, setTargetInput] = useState(profile.monthlyExpenseTarget.toString());
     const [nameInput, setNameInput] = useState(profile.name);
-    const [languageInput, setLanguageInput] = useState<string>(profile.language || 'en');
 
     useEffect(() => {
         // Sync state when profile prop changes (e.g. initial load)
-        setIncomeInput(profile.monthlyIncome.toString());
-        setTargetInput(profile.monthlyExpenseTarget.toString());
         setNameInput(profile.name);
-        setLanguageInput(profile.language || 'en');
-    }, [profile]);
+    }, [profile.name]);
 
-    const personalBills = bills.filter(b => b.category === 'personal');
-    const totalPersonalExpense = personalBills.reduce((acc, b) => acc + b.amount, 0);
-    const currentTarget = parseFloat(targetInput) || 1; // Avoid division by zero
-    const progress = Math.min((totalPersonalExpense / currentTarget) * 100, 100);
+    const month = new Date().toLocaleDateString('en-CA').slice(0, 7); // YYYY-MM in local time
+    const monthBills = bills.filter(b => b.category === 'personal' && b.dueDate.startsWith(month));
+    const rates = useRates(monthBills.some(b => b.currency !== settings.currency));
+    const spent = sumIn(rates, monthBills, settings.currency);
+    const target = monthlyTotals(rates, income, profile, settings.currency).target.amount;
+    const progress = target > 0 ? Math.min((spent.amount / target) * 100, 100) : 0;
+    const money = (amount: number) => formatMoney({ amount: Math.round(amount * 100) / 100, currency: settings.currency });
 
     const handleSave = () => {
         onUpdateProfile({
             ...profile,
-            name: nameInput,
-            monthlyIncome: parseFloat(incomeInput) || 0,
-            monthlyExpenseTarget: parseFloat(targetInput) || 0,
-            language: languageInput
+            name: nameInput
         });
         setIsEditing(false);
     };
 
-    // Correctly get currency symbol based on global settings
-    const currencySymbol = getCurrencySymbol(settings.currency);
-
     return (
         <div className="p-4 pb-24 lg:p-8 space-y-6 max-w-3xl mx-auto">
             <div className="flex justify-between items-center">
-                <h2 className="text-xl font-bold text-slate-800">My Profile</h2>
+                <h2 className="text-xl font-bold text-slate-800">{t('My Profile')}</h2>
                 <button 
                     onClick={() => {
                         if (isEditing) handleSave();
@@ -71,7 +76,7 @@ const ProfileFeature: React.FC<ProfileFeatureProps> = ({
                     }}
                     className="text-sm font-medium text-indigo-700"
                 >
-                    {isEditing ? 'Save' : 'Edit'}
+                    {isEditing ? t('Save') : t('Edit name')}
                 </button>
             </div>
 
@@ -94,72 +99,28 @@ const ProfileFeature: React.FC<ProfileFeatureProps> = ({
                 </div>
             </div>
 
-            {/* Language Settings */}
-            <div className="glass p-4 rounded-2xl">
-                <div className="flex items-center space-x-2 mb-2 text-slate-600">
-                    <Globe size={16} />
-                    <span className="text-xs font-medium">Preferred Language</span>
-                </div>
-                {isEditing ? (
-                    <select 
-                        value={languageInput}
-                        onChange={(e) => setLanguageInput(e.target.value)}
-                        className="w-full glass-field p-2 rounded-lg text-sm font-bold"
-                    >
-                        {WORLD_LANGUAGES.map(lang => (
-                            <option key={lang.code} value={lang.code}>{lang.name}</option>
-                        ))}
-                    </select>
-                ) : (
-                    <p className="font-bold text-slate-800">
-                        {WORLD_LANGUAGES.find(l => l.code === languageInput)?.name || languageInput}
-                    </p>
-                )}
+            <div className="glass p-4 rounded-2xl flex items-center justify-between gap-4">
+                <span className="text-sm font-medium text-slate-700">{t('Language')}</span>
+                <LanguageSelect value={settings.language} onChange={onChangeLanguage} />
             </div>
 
-            {/* Financial Stats */}
-            <div className="grid grid-cols-2 gap-4">
-                <div className="glass p-4 rounded-2xl">
-                    <div className="flex items-center space-x-2 mb-2 text-slate-600">
-                        <Wallet size={16} />
-                        <span className="text-xs font-medium">Monthly Income</span>
-                    </div>
-                    {isEditing ? (
-                        <input 
-                            type="number" 
-                            value={incomeInput}
-                            onChange={(e) => setIncomeInput(e.target.value)}
-                            className="w-full glass-field p-2 rounded-lg text-lg font-bold"
-                            placeholder="0"
-                        />
-                    ) : (
-                        <p className="text-xl font-bold text-slate-800">{currencySymbol}{parseFloat(incomeInput) || 0}</p>
-                    )}
-                </div>
-                <div className="glass p-4 rounded-2xl">
-                    <div className="flex items-center space-x-2 mb-2 text-slate-600">
-                        <Target size={16} />
-                        <span className="text-xs font-medium">Expense Target</span>
-                    </div>
-                     {isEditing ? (
-                        <input 
-                            type="number" 
-                            value={targetInput}
-                            onChange={(e) => setTargetInput(e.target.value)}
-                            className="w-full glass-field p-2 rounded-lg text-lg font-bold"
-                            placeholder="0"
-                        />
-                    ) : (
-                        <p className="text-xl font-bold text-slate-800">{currencySymbol}{parseFloat(targetInput) || 0}</p>
-                    )}
-                </div>
-            </div>
+            <MoneyCard
+                profile={profile}
+                settings={settings}
+                income={income}
+                onUpdateProfile={onUpdateProfile}
+                onChangeIncome={onChangeIncome}
+                onOpenSettings={onOpenSettings}
+                onOpenTax={onOpenTax}
+            />
 
             {/* Expense Progress */}
             <div className="glass p-5 rounded-3xl">
-                <div className="flex justify-between items-end mb-2">
-                    <h4 className="font-bold text-slate-800">Personal Expense Progress</h4>
-                    <span className="text-xs font-medium text-slate-600">{currencySymbol}{totalPersonalExpense} / {currencySymbol}{parseFloat(targetInput) || 0}</span>
+                <div className="flex flex-wrap justify-between items-end gap-x-4 gap-y-1 mb-2">
+                    <h4 className="font-bold text-slate-800">{t('Personal spending this month')}</h4>
+                    <span className="text-xs font-medium text-slate-600 tabular-nums">
+                        {target > 0 ? t('{done} of {total}', { done: money(spent.amount), total: money(target) }) : money(spent.amount)}
+                    </span>
                 </div>
                 <div className="h-3 glass-inset rounded-full overflow-hidden">
                     <div 
@@ -167,7 +128,8 @@ const ProfileFeature: React.FC<ProfileFeatureProps> = ({
                         style={{ width: `${progress}%` }}
                     ></div>
                 </div>
-                <p className="text-[10px] text-slate-600 mt-2">Based on this month's personal bills</p>
+                <p className="text-xs text-slate-600 mt-2">{t('From your personal bills due this month.')}</p>
+                <RateNote total={spent} className="text-xs text-slate-600 mt-1" />
             </div>
 
             {/* AI Financial Planner Entry */}
@@ -181,8 +143,8 @@ const ProfileFeature: React.FC<ProfileFeatureProps> = ({
                             <Bot size={20} />
                         </div>
                         <div className="text-white">
-                            <h4 className="font-bold">AI Personal Financial Advisor</h4>
-                            <p className="text-xs opacity-80">Analyze income/expense, plan savings</p>
+                            <h4 className="font-bold">{t('AI Personal Financial Advisor')}</h4>
+                            <p className="text-xs opacity-80">{t('Analyze income/expense, plan savings')}</p>
                         </div>
                     </div>
                     <ChevronRight className="text-white" />

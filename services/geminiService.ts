@@ -1,4 +1,5 @@
 import { Bill, AppSettings } from "../types";
+import { aiLanguage, t } from './i18n';
 
 // Helper to clean JSON string
 const cleanJsonString = (str: string) => {
@@ -12,7 +13,7 @@ export const analyzeBillImage = async (base64Image: string, settings: AppSetting
       Extract the following information:
       1. Type of bill (electricity, water, gas, internet, or other).
       2. Total amount due (as a number).
-      3. Currency (e.g. USD, CNY, EUR, GBP, JPY). If symbol is used ($), assume USD unless context implies otherwise (e.g. Chinese characters -> CNY).
+      3. Currency (ISO code, e.g. MYR, USD, CNY, SGD, EUR). RM means MYR. For $ or ¥ judge by the language, address and names on the bill (e.g. a Malaysian or Chinese company). Leave it out if it is not clear.
       4. Due date (formatted as YYYY-MM-DD).
       
       Return JSON with keys: type, amount, currency, dueDate.
@@ -54,7 +55,7 @@ export const analyzeBillImage = async (base64Image: string, settings: AppSetting
         return {
             type: data.type,
             amount: data.amount,
-            currency: data.currency || 'USD',
+            currency: data.currency || settings.currency,
             dueDate: data.dueDate,
             isPaid: false,
         };
@@ -107,7 +108,7 @@ export const analyzeBillImage = async (base64Image: string, settings: AppSetting
         return {
             type: data.type,
             amount: data.amount,
-            currency: data.currency || 'USD',
+            currency: data.currency || settings.currency,
             dueDate: data.dueDate,
             isPaid: false,
         };
@@ -138,10 +139,10 @@ export const parseAssistantCommand = async (input: string, imageBase64: string |
         "action": "ADD_BILL" | "ADD_REMINDER" | "CHAT",
         "billData": { "type": "...", "amount": 0, "currency": "...", "title": "...", "dueDate": "YYYY-MM-DD" }, // Only if action is ADD_BILL
         "reminderData": { "title": "...", "date": "YYYY-MM-DD", "time": "HH:MM", "person": "...", "type": "..." }, // Only if action is ADD_REMINDER
-        "chatResponse": "..." // A friendly text response to show the user for any action
+        "chatResponse": "..." // A friendly text response to show the user for any action, in the language of the user's message, or in ${aiLanguage()} when there is none
       }
       
-      For ADD_BILL: Infer details from text or image. Default currency to ${settings.currency || 'CNY'} if unknown.
+      For ADD_BILL: Infer details from text or image. RM means MYR. Default currency to ${settings.currency || 'CNY'} if unknown.
       For ADD_REMINDER: specific person names if mentioned, otherwise 'Everyone'. Default time 09:00 if not specified.
     `;
 
@@ -201,6 +202,6 @@ export const parseAssistantCommand = async (input: string, imageBase64: string |
     }
   } catch (error) {
       console.error("Assistant intent parsing failed", error);
-      return { action: "CHAT", chatResponse: "Sorry, I had trouble processing that request with the current AI settings." };
+      return { action: "CHAT", chatResponse: t('Sorry, I had trouble processing that request with the current AI settings.') };
   }
 };

@@ -1,5 +1,5 @@
 
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { Loader2 } from 'lucide-react';
 import { BottomNav, Sidebar } from './components/Navigation';
 import PwaStatus from './components/PwaStatus';
@@ -7,8 +7,12 @@ import Dashboard from './features/Dashboard';
 import { useHashView } from './hooks/useHashView';
 import { flushOutbox, queueWrite } from './services/outbox';
 import { loadLocal, saveLocal } from './services/storage';
-import { ViewState, Property, Reminder, InventoryItem, Bill, Subscription, Contact, UserProfile, AppSettings, TaxData, MeetingEntry } from './types';
+import { ViewState, Property, Reminder, InventoryItem, Bill, Subscription, Contact, UserProfile, AppSettings, IncomeData, TaxData, MeetingEntry } from './types';
+import { EMPTY_INCOME, monthlyLines, monthlyTotals, targetOf } from './services/income';
+import { getRates, refreshRates } from './services/rates';
+import { useIncomeRates } from './hooks/useIncomeRates';
 import { supabase, toCamelCase } from './services/supabaseClient';
+import { browserLanguage, setLanguage, t, useLanguage } from './services/i18n';
 
 // Loaded on first visit; the service worker precaches them for offline use
 const CalendarFeature = lazy(() => import('./features/CalendarFeature'));
@@ -44,7 +48,7 @@ const DEFAULT_PROFILE: UserProfile = {
 };
 
 const DEFAULT_SETTINGS: AppSettings = {
-  currency: 'CNY', language: 'en', aiProvider: 'gemini', aiApiKey: '', aiModel: 'gemini-2.5-flash'
+  currency: 'CNY', language: browserLanguage(), aiProvider: 'gemini', aiApiKey: '', aiModel: 'gemini-2.5-flash'
 };
 
 // --- Storage & Sync Helper ---
@@ -194,6 +198,13 @@ const App: React.FC = () => {
   const [appSettings, setAppSettings] = useStickyState<AppSettings>('fh_settings', DEFAULT_SETTINGS);
   // Income and tax numbers are private, and the database has no sign-in, so they never leave this device
   const [taxData, setTaxData] = useStickyState<TaxData>('fh_tax', { name: '', tin: '', returns: {} });
+  const [savedIncome, setIncome] = useStickyState<IncomeData>('fh_income', EMPTY_INCOME);
+  const income = useMemo(() => ({ ...EMPTY_INCOME, ...savedIncome }), [savedIncome]);
+  useIncomeRates(income.records, setIncome);
+
+  useLanguage(); // Everything below renders again in the new language
+  useEffect(() => { setLanguage(appSettings.language).catch(error => console.error(error)); }, [appSettings.language]);
+  const changeLanguage = (language: string) => setAppSettings(current => ({ ...current, language }));
 
   // --- Handlers ---
   const toggleReminder = (id: string) => {
@@ -225,7 +236,22 @@ const App: React.FC = () => {
           role: role
       };
       addContact(newContact);
-      alert(`Invitation sent to ${email} as ${role}.`);
+      alert(t('{email} is added to the family. The app sends no email, so tell them yourself.', { email }));
+  };
+
+  const handleUpdateSettings = (next: AppSettings) => {
+    setAppSettings(next);
+    if (next.currency === appSettings.currency) return;
+    // Income and target keep the currency they were typed in. Only their totals follow the app.
+    const typed: IncomeData = {
+      ...income, monthly: monthlyLines(income, userProfile, appSettings.currency), target: targetOf(income, userProfile, appSettings.currency),
+    };
+    setIncome(typed);
+    (getRates() ? Promise.resolve() : refreshRates().catch(error => console.error(error))).then(() => {
+      const totals = monthlyTotals(getRates(), typed, userProfile, next.currency);
+      if (totals.income.missing.length || totals.target.missing.length) return;
+      updateUserProfile({ ...userProfile, monthlyIncome: Math.round(totals.income.amount * 100) / 100, monthlyExpenseTarget: Math.round(totals.target.amount * 100) / 100 });
+    });
   };
 
   const handleAIRequest = (mode: 'financial' | 'counselor') => {
@@ -248,6 +274,7 @@ const App: React.FC = () => {
             onAddBill={addBill}
             onAddReminder={addReminder}
             settings={appSettings}
+            onChangeLanguage={changeLanguage}
           />
         );
       case ViewState.CALENDAR:
@@ -307,6 +334,11 @@ const App: React.FC = () => {
                 onAddBill={addBill}
                 onAddReminder={addReminder}
                 currentPropertyId={currentPropertyId}
+                income={income}
+                onChangeIncome={setIncome}
+                onOpenSettings={() => setCurrentView(ViewState.ADMIN)}
+                onOpenTax={() => setCurrentView(ViewState.TAX)}
+                onChangeLanguage={changeLanguage}
               />
           );
       case ViewState.AI_ASSISTANT:
@@ -315,6 +347,7 @@ const App: React.FC = () => {
                 bills={bills}
                 subscriptions={subscriptions}
                 profile={userProfile}
+                income={income}
                 initialMode={aiContextMode}
                 settings={appSettings}
             />
@@ -333,7 +366,7 @@ const App: React.FC = () => {
                 onDeleteProperty={handleDeleteProperty}
                 onInviteMember={handleInviteMember}
                 onChangeView={setCurrentView}
-                onUpdateSettings={setAppSettings}
+                onUpdateSettings={handleUpdateSettings}
                 userProfile={userProfile}
             />
         );
@@ -346,7 +379,13 @@ const App: React.FC = () => {
                 subscriptions={subscriptions}
                 profile={userProfile}
                 settings={appSettings}
+                income={income}
+                reminders={reminders}
+                currentPropertyId={currentPropertyId}
+                onSaveReminder={saveReminder}
+                onRemoveReminder={removeReminder}
                 onOpenSettings={() => setCurrentView(ViewState.ADMIN)}
+                onOpenProfile={() => setCurrentView(ViewState.PROFILE)}
             />
         );
       case ViewState.MEETING:
@@ -367,13 +406,13 @@ const App: React.FC = () => {
             />
         );
       default:
-        return <div className="p-10">Page under construction...</div>;
+        return <div className="p-10">{t('Page under construction...')}</div>;
     }
   };
 
   return (
     <div className="h-dvh flex text-slate-900 font-sans">
-      <Sidebar currentView={currentView} />
+      <Sidebar currentView={currentView} language={appSettings.language} onChangeLanguage={changeLanguage} />
       <div className="flex-1 min-w-0 flex flex-col pt-safe">
         <PwaStatus />
         {/* The key resets the scroll position when the screen changes */}

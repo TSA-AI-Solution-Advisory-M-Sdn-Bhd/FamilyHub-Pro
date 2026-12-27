@@ -1,13 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bill, Subscription, UserProfile, AppSettings } from '../types';
+import { Bill, Subscription, UserProfile, AppSettings, IncomeData } from '../types';
 import { Send, Bot, HeartHandshake, TrendingUp, Mic, Image as ImageIcon, X, Loader2 } from 'lucide-react';
 import { readImage } from '../services/image';
 import { FINANCIAL_AGENT_PROMPT, COUNSELOR_AGENT_PROMPT } from '../constants';
+import { monthlyLines, targetOf } from '../services/income';
+import { Text, aiLanguage, locale, t } from '../services/i18n';
 
 interface AIAssistantFeatureProps {
   bills: Bill[];
   subscriptions: Subscription[];
   profile: UserProfile;
+  income: IncomeData;
   initialMode?: 'financial' | 'counselor';
   settings: AppSettings;
 }
@@ -20,10 +23,28 @@ interface Message {
   text: string;
 }
 
+const WELCOME: Record<AIMode, Text> = {
+  financial: `Hello! I am your AI Financial Planner. I specialize in:
+
+1. Household & Personal Planning
+2. Investment & Debt Strategy
+3. Financial Product Analysis
+
+I have access to your bills, subscriptions, and profile data. How can I assist?`,
+  counselor: `Hello. I am your Counselor. I am here to help with:
+
+1. Emotional Support & Stress
+2. Relationship & Family Dynamics
+3. Workplace & Personal Boundaries
+
+Your messages go to your AI provider and are not kept in the app. What is on your mind?`,
+};
+
 const AIAssistantFeature: React.FC<AIAssistantFeatureProps> = ({ 
     bills, 
     subscriptions,
     profile,
+    income,
     initialMode = 'financial',
     settings
 }) => {
@@ -42,40 +63,14 @@ const AIAssistantFeature: React.FC<AIAssistantFeatureProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  useEffect(() => {
-      let welcomeText = '';
-      if (mode === 'financial') {
-        welcomeText = `Hello! I am your AI Financial Planner. I specialize in:
-
-1. Household & Personal Planning
-2. Investment & Debt Strategy
-3. Financial Product Analysis
-
-I have access to your bills, subscriptions, and profile data. How can I assist?`;
-      } else {
-        welcomeText = `Hello. I am your Counselor. I am here to help with:
-
-1. Emotional Support & Stress
-2. Relationship & Family Dynamics
-3. Workplace & Personal Boundaries
-
-Everything we discuss is private. What is on your mind?`;
-      }
-
-      setMessages([
-          { 
-              id: Date.now().toString(), 
-              role: 'model', 
-              text: welcomeText
-          }
-      ]);
-  }, [mode]);
+  const chooseMode = (next: AIMode) => { setMode(next); setMessages([]); };
+  const conversation: Message[] = [{ id: '0', role: 'model', text: t(WELCOME[mode]) }, ...messages];
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ''; // Allow picking the same file again
     if (file) {
-      readImage(file).then(setSelectedImage, () => alert("This image format is not supported by your browser."));
+      readImage(file).then(setSelectedImage, () => alert(t('This image format is not supported by your browser.')));
     }
   };
 
@@ -85,7 +80,7 @@ Everything we discuss is private. What is on your mind?`;
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
-      recognition.lang = settings.language === 'zh' ? 'zh-CN' : 'en-US'; 
+      recognition.lang = locale();
       recognition.continuous = false;
       recognition.interimResults = false;
 
@@ -99,7 +94,7 @@ Everything we discuss is private. What is on your mind?`;
       };
       recognition.start();
     } else {
-      alert("Voice input not supported in this browser");
+      alert(t('Voice input not supported in this browser'));
     }
   };
 
@@ -107,6 +102,7 @@ Everything we discuss is private. What is on your mind?`;
       let systemInstruction = '';
       if (mode === 'financial') {
           systemInstruction = FINANCIAL_AGENT_PROMPT;
+          const target = targetOf(income, profile, settings.currency);
           
           // Inject Family Data
           const familyBills = bills.filter(b => b.category === 'family');
@@ -120,17 +116,17 @@ Everything we discuss is private. What is on your mind?`;
           const pSummary = personalBills.map(b => `- ${b.dueDate}: ${b.type} (${b.amount}${b.currency}) ${b.isPaid ? 'Paid' : 'Unpaid'}`).join('\n');
           const pSubSummary = personalSubs.map(s => `- Sub: ${s.serviceName} (${s.cost}${s.currency}/${s.cycle})`).join('\n');
 
-          systemInstruction += `\n\n[Attached Financial Context]\nUser Profile: ${profile.name} (Income: ${profile.monthlyIncome}, Target Expense: ${profile.monthlyExpenseTarget})\n\n[Family Financial Data]\nBills:\n${fSummary}\nSubscriptions:\n${fSubSummary}\n\n[Personal Financial Data]\nBills:\n${pSummary}\nSubscriptions:\n${pSubSummary}`;
+          systemInstruction += `\n\n[Attached Financial Context]\nUser Profile: ${profile.name} (Monthly income: ${monthlyLines(income, profile, settings.currency).map(line => `${line.amount} ${line.currency} ${line.kind}`).join(', ')}; Target expense: ${target.amount} ${target.currency}; App currency: ${settings.currency})\n\n[Family Financial Data]\nBills:\n${fSummary}\nSubscriptions:\n${fSubSummary}\n\n[Personal Financial Data]\nBills:\n${pSummary}\nSubscriptions:\n${pSubSummary}`;
       } else {
           systemInstruction = COUNSELOR_AGENT_PROMPT;
       }
-      return systemInstruction;
+      return `${systemInstruction}\n\nReply in the language of the user's latest message, or in ${aiLanguage()} when there is none.`;
   };
 
   const handleSend = async () => {
     if ((!inputText.trim() && !selectedImage) || isLoading) return;
 
-    const userMsg: Message = { id: Date.now().toString(), role: 'user', text: inputText || (selectedImage ? '[Image Sent]' : '') };
+    const userMsg: Message = { id: Date.now().toString(), role: 'user', text: inputText || (selectedImage ? t('[Image Sent]') : '') };
     setMessages(prev => [...prev, userMsg]);
     
     const currentInput = inputText;
@@ -148,7 +144,7 @@ Everything we discuss is private. What is on your mind?`;
             // OpenAI Provider Logic
             const apiMessages = [
                 { role: 'system', content: systemInstruction },
-                ...messages.filter(m => m.id !== '0').map(m => ({
+                ...messages.map(m => ({
                     role: m.role === 'model' ? 'assistant' : 'user',
                     content: m.text
                 })),
@@ -199,7 +195,7 @@ Everything we discuss is private. What is on your mind?`;
                 userContentParts.push({ text: currentInput });
             }
 
-            const history = messages.filter(m => m.id !== '0').map(m => ({
+            const history = messages.map(m => ({
                 role: m.role,
                 parts: [{ text: m.text }]
             }));
@@ -213,13 +209,13 @@ Everything we discuss is private. What is on your mind?`;
                 config: { systemInstruction }
             });
 
-            const text = response.text || "Sorry, I cannot answer right now.";
+            const text = response.text || t('Sorry, I cannot answer right now.');
             setMessages(prev => [...prev, { id: Date.now().toString(), role: 'model', text }]);
         }
 
     } catch (error) {
       console.error("AI Error", error);
-      setMessages(prev => [...prev, { id: Date.now().toString(), role: 'model', text: "Connection to AI failed. Please check your settings and API Key." }]);
+      setMessages(prev => [...prev, { id: Date.now().toString(), role: 'model', text: t('Connection to AI failed. Please check your settings and API Key.') }]);
     } finally {
       setIsLoading(false);
     }
@@ -231,29 +227,29 @@ Everything we discuss is private. What is on your mind?`;
       <div className="glass rounded-3xl p-4">
         <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
             <Bot className="text-indigo-600" />
-            AI Smart Assistant
+            {t('AI Smart Assistant')}
         </h2>
         <div className="flex glass-inset p-1 rounded-xl">
             <button 
-                onClick={() => setMode('financial')}
+                onClick={() => chooseMode('financial')}
                 className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-xs font-bold transition-all ${mode === 'financial' ? 'glass-raised text-indigo-600' : 'text-slate-600'}`}
             >
                 <TrendingUp size={14} />
-                <span>Financial</span>
+                <span>{t('Financial')}</span>
             </button>
             <button 
-                onClick={() => setMode('counselor')}
+                onClick={() => chooseMode('counselor')}
                 className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-xs font-bold transition-all ${mode === 'counselor' ? 'glass-raised text-pink-700' : 'text-slate-600'}`}
             >
                 <HeartHandshake size={14} />
-                <span>Counselor</span>
+                <span>{t('Counselor')}</span>
             </button>
         </div>
       </div>
 
       {/* Chat Area */}
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4">
-        {messages.map((msg, idx) => (
+        {conversation.map((msg, idx) => (
             <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 {msg.role === 'model' && (
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center mr-2 shrink-0 ${mode === 'counselor' ? 'bg-pink-100 text-pink-600' : 'bg-indigo-100 text-indigo-600'}`}>
@@ -289,7 +285,7 @@ Everything we discuss is private. What is on your mind?`;
             {/* Image Preview */}
             {selectedImage && (
                 <div className="mb-2 relative inline-block animate-fadeIn">
-                    <img src={selectedImage} alt="Preview" className="h-16 w-16 object-cover rounded-lg border border-slate-400/40" />
+                    <img src={selectedImage} alt={t('Preview')} className="h-16 w-16 object-cover rounded-lg border border-slate-400/40" />
                     <button 
                         onClick={() => setSelectedImage(null)}
                         className="absolute -top-2 -right-2 bg-slate-800 text-white rounded-full p-0.5 shadow-md"
@@ -301,7 +297,7 @@ Everything we discuss is private. What is on your mind?`;
 
             <div className="flex items-end space-x-2">
                  <div className="flex-1 min-w-0 px-3 flex items-center gap-2">
-                     <button aria-label="Attach image" onClick={() => fileInputRef.current?.click()} className="text-slate-600 hover:text-indigo-600 transition-colors">
+                     <button aria-label={t('Attach image')} onClick={() => fileInputRef.current?.click()} className="text-slate-600 hover:text-indigo-600 transition-colors">
                         <ImageIcon size={20} />
                      </button>
                      <input 
@@ -321,7 +317,7 @@ Everything we discuss is private. What is on your mind?`;
                                 handleSend();
                             }
                         }}
-                        placeholder={mode === 'counselor' ? "Share your worries..." : "Ask me anything..."}
+                        placeholder={mode === 'counselor' ? t('Share your worries...') : t('Ask me anything...')}
                         className="flex-1 bg-transparent text-sm outline-none resize-none max-h-24 py-2 no-scrollbar"
                         rows={1}
                         disabled={isLoading}
@@ -329,7 +325,7 @@ Everything we discuss is private. What is on your mind?`;
 
                      <button 
                         onClick={toggleListening} 
-                        aria-label="Voice input"
+                        aria-label={t('Voice input')}
                         className={`${isListening ? 'text-red-500 animate-pulse' : 'text-slate-600 hover:text-indigo-600'} transition-colors`}
                      >
                         <Mic size={20} />
@@ -338,7 +334,7 @@ Everything we discuss is private. What is on your mind?`;
 
                  <button 
                     onClick={handleSend}
-                    aria-label="Send"
+                    aria-label={t('Send')}
                     disabled={(!inputText.trim() && !selectedImage) || isLoading}
                     className={`p-3 rounded-full text-white transition-all shadow-md flex-shrink-0 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed`}
                 >

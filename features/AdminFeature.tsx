@@ -4,7 +4,10 @@ import { Home, Trash2, Plus, Users, ChevronRight, Settings, Mail, Loader2, Camer
 import Modal from '../components/Modal';
 import InstallApp from '../components/InstallApp';
 import { readImage } from '../services/image';
-import { WORLD_CURRENCIES, WORLD_LANGUAGES } from '../constants';
+import CurrencySelect from '../components/CurrencySelect';
+import LanguageSelect from '../components/LanguageSelect';
+import RatesCard from '../components/RatesCard';
+import { Text, t, tName } from '../services/i18n';
 
 interface AdminFeatureProps {
     properties: Property[];
@@ -17,6 +20,8 @@ interface AdminFeatureProps {
     onChangeView: (view: ViewState) => void;
     onUpdateSettings: (settings: AppSettings) => void;
 }
+
+const ROLES: Record<NonNullable<Contact['role']>, Text> = { spouse: 'Spouse', parent: 'Parent', child: 'Child', other: 'Other' };
 
 const AdminFeature: React.FC<AdminFeatureProps> = ({ 
     properties, 
@@ -63,7 +68,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
         if (file) {
             readImage(file).then(
                 image => setNewProp(prev => ({ ...prev, imageUrl: image })),
-                () => alert("This image format is not supported by your browser.")
+                () => alert(t('This image format is not supported by your browser.'))
             );
         }
     };
@@ -75,7 +80,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
 
     const handleSendInvite = () => {
         if (!inviteEmail.includes('@')) {
-            alert('Please enter a valid email address');
+            alert(t('Please enter a valid email address'));
             return;
         }
         setIsInviting(true);
@@ -92,10 +97,10 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
     return (
         <div className="p-4 pb-8 lg:p-8 max-w-6xl mx-auto">
              <div className="flex items-center gap-3 mb-8">
-                <button aria-label="Back to Home" onClick={() => onChangeView(ViewState.HOME)} className="lg:hidden p-2 glass rounded-full text-slate-700">
+                <button aria-label={t('Back to Home')} onClick={() => onChangeView(ViewState.HOME)} className="lg:hidden p-2 glass rounded-full text-slate-700">
                     <ChevronRight className="rotate-180" size={20} />
                 </button>
-                <h2 className="text-xl font-bold text-slate-800">Admin Dashboard</h2>
+                <h2 className="text-xl font-bold text-slate-800">{t('Admin Dashboard')}</h2>
             </div>
 
             {/* Admin Profile Card */}
@@ -104,14 +109,15 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                     {userProfile.name.charAt(0)}
                 </div>
                 <div>
-                    <h3 className="text-lg font-bold">{userProfile.name}</h3>
+                    <h3 className="text-lg font-bold">{tName(userProfile.name)}</h3>
                 </div>
-                <div 
+                <button 
+                    aria-label={t('App Configuration')}
                     onClick={() => { setTempSettings(appSettings); setIsSettingsModalOpen(true); }}
                     className="ml-auto p-2 bg-white/20 rounded-full cursor-pointer hover:bg-white/30"
                 >
                     <Settings size={20} />
-                </div>
+                </button>
             </div>
 
             {/* The desktop sidebar has its own install button */}
@@ -121,18 +127,19 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
             <section className="mb-8">
                 <div className="flex items-center space-x-2 mb-4">
                     <Settings size={18} className="text-slate-700" />
-                    <h3 className="font-bold text-slate-800">Global Settings</h3>
+                    <h3 className="font-bold text-slate-800">{t('Global Settings')}</h3>
                 </div>
                 <div 
                     onClick={() => { setTempSettings(appSettings); setIsSettingsModalOpen(true); }}
                     className="glass p-4 rounded-2xl flex justify-between items-center cursor-pointer hover:bg-white/70 transition-colors"
                 >
                     <div>
-                        <h4 className="font-bold text-slate-800 text-sm">App Configuration</h4>
-                        <p className="text-xs text-slate-600 mt-0.5">Currency, Language, AI Model</p>
+                        <h4 className="font-bold text-slate-800 text-sm">{t('App Configuration')}</h4>
+                        <p className="text-xs text-slate-600 mt-0.5">{t('Currency, Language, AI Model')}</p>
                     </div>
                     <ChevronRight size={16} className="text-slate-500" />
                 </div>
+                <RatesCard currency={appSettings.currency} />
             </section>
 
             <div className="space-y-8 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
@@ -141,13 +148,13 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                 <div className="flex justify-between items-center mb-4">
                     <div className="flex items-center space-x-2">
                         <Home size={18} className="text-indigo-600" />
-                        <h3 className="font-bold text-slate-800">Property Management</h3>
+                        <h3 className="font-bold text-slate-800">{t('Property Management')}</h3>
                     </div>
                     <button 
                         onClick={() => setIsAddPropModalOpen(true)}
                         className="text-xs font-medium text-indigo-700 glass px-3 py-1.5 rounded-full"
                     >
-                        + Add Property
+                        {t('+ Add Property')}
                     </button>
                 </div>
                 <div className="space-y-3">
@@ -155,7 +162,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                         <div key={p.id} className="glass p-4 rounded-2xl flex items-center">
                             <div className="w-12 h-12 rounded-lg glass-inset mr-3 overflow-hidden flex-shrink-0">
                                 {p.imageUrl ? (
-                                    <img src={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
+                                    <img src={p.imageUrl} alt={tName(p.name)} className="w-full h-full object-cover" />
                                 ) : (
                                     <div className="w-full h-full flex items-center justify-center text-slate-600">
                                         <Home size={20} />
@@ -163,8 +170,8 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                                 )}
                             </div>
                             <div className="flex-1">
-                                <h4 className="font-bold text-slate-800 text-sm">{p.name}</h4>
-                                <p className="text-xs text-slate-600 mt-0.5 max-w-[200px] truncate">{p.address || 'No address'}</p>
+                                <h4 className="font-bold text-slate-800 text-sm">{tName(p.name)}</h4>
+                                <p className="text-xs text-slate-600 mt-0.5 max-w-[200px] truncate">{p.address || t('No address')}</p>
                             </div>
                             {properties.length > 1 && (
                                 <button 
@@ -183,7 +190,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
             <section>
                 <div className="flex items-center space-x-2 mb-4">
                     <Users size={18} className="text-emerald-600" />
-                    <h3 className="font-bold text-slate-800">Family Members</h3>
+                    <h3 className="font-bold text-slate-800">{t('Family Members')}</h3>
                 </div>
                 <div className="glass p-4 rounded-2xl">
                     <div className="space-y-4">
@@ -193,13 +200,13 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                                     <img src={c.avatar} className="w-10 h-10 rounded-full glass-inset" />
                                     <div>
                                         <div className="text-sm font-medium text-slate-700 flex items-center gap-1">
-                                            {c.name}
-                                            {c.role && <span className="text-[9px] glass-inset text-slate-600 px-1.5 py-0.5 rounded capitalize">{c.role}</span>}
+                                            {tName(c.name)}
+                                            {c.role && <span className="text-[9px] glass-inset text-slate-600 px-1.5 py-0.5 rounded">{t(ROLES[c.role])}</span>}
                                         </div>
                                         {c.email && <div className="text-[10px] text-slate-600">{c.email}</div>}
                                     </div>
                                 </div>
-                                <span className="text-[10px] glass-inset text-slate-600 px-2 py-1 rounded-md">Member</span>
+                                <span className="text-[10px] glass-inset text-slate-600 px-2 py-1 rounded-md">{t('Member')}</span>
                             </div>
                         ))}
                          <div className="border-t border-slate-900/10 pt-3 mt-2 text-center">
@@ -207,7 +214,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                                 onClick={() => setIsInviteModalOpen(true)}
                                 className="text-xs text-indigo-600 font-medium w-full py-1 flex items-center justify-center gap-1"
                             >
-                                <Plus size={14} /> Invite Family (Parents, Kids, Spouse)
+                                <Plus size={14} />{' '}{t('Invite Family (Parents, Kids, Spouse)')}
                             </button>
                         </div>
                     </div>
@@ -216,7 +223,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
             </div>
 
             {/* Add Property Modal */}
-            <Modal isOpen={isAddPropModalOpen} onClose={() => setIsAddPropModalOpen(false)} title="Add New Property">
+            <Modal isOpen={isAddPropModalOpen} onClose={() => setIsAddPropModalOpen(false)} title={t('Add New Property')}>
                 <div className="space-y-4">
                     {/* Photo Upload */}
                     <div 
@@ -228,75 +235,75 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                          ) : (
                              <div className="flex flex-col items-center text-slate-600">
                                  <Camera size={24} className="mb-2" />
-                                 <span className="text-xs">Add Property Photo</span>
+                                 <span className="text-xs">{t('Add Property Photo')}</span>
                              </div>
                          )}
                          <input ref={propertyFileRef} type="file" accept="image/*" className="hidden" onChange={handlePropertyImageUpload} />
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Property Name</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{t('Property Name')}</label>
                         <input 
                             type="text" 
                             value={newProp.name} 
                             onChange={(e) => setNewProp({...newProp, name: e.target.value})}
                             className="w-full glass-field p-3 rounded-xl"
-                            placeholder="e.g. Downtown Apartment"
+                            placeholder={t('e.g. Downtown Apartment')}
                         />
                     </div>
                     <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Full Address</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{t('Full Address')}</label>
                         <input 
                             type="text" 
                             value={newProp.address} 
                             onChange={(e) => setNewProp({...newProp, address: e.target.value})}
                             className="w-full glass-field p-3 rounded-xl"
-                            placeholder="Street / Unit"
+                            placeholder={t('Street / Unit')}
                         />
                     </div>
                     <button 
                         onClick={handleSaveProperty}
                         className="w-full bg-indigo-600 text-white py-3.5 rounded-xl font-bold mt-2 shadow-lg shadow-indigo-900/20"
                     >
-                        Save
+                        {t('Save')}
                     </button>
                 </div>
             </Modal>
             
             {/* Invite Member Modal */}
-            <Modal isOpen={isInviteModalOpen} onClose={() => setIsInviteModalOpen(false)} title="Invite Family Member">
+            <Modal isOpen={isInviteModalOpen} onClose={() => setIsInviteModalOpen(false)} title={t('Invite Family Member')}>
                 <div className="space-y-6">
                     <div className="text-center">
                         <div className="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3">
                             <Mail size={24} />
                         </div>
                         <p className="text-sm text-slate-700">
-                            Enter their email. They will get access to your properties and shared calendar.
+                            {t('Adds them to your family list, the calendar and the family meeting. The app sends no email.')}
                         </p>
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Email Address</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{t('Email Address')}</label>
                         <input 
                             type="email" 
                             value={inviteEmail} 
                             onChange={(e) => setInviteEmail(e.target.value)}
                             className="w-full glass-field p-3 rounded-xl"
-                            placeholder="member@example.com"
+                            placeholder={t('member@example.com')}
                         />
                     </div>
 
                      <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Role</label>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">{t('Role')}</label>
                         <select 
                             value={inviteRole}
                             onChange={(e) => setInviteRole(e.target.value as any)}
                             className="w-full glass-field p-3 rounded-xl"
                         >
-                            <option value="spouse">Spouse / Partner</option>
-                            <option value="parent">Parent</option>
-                            <option value="child">Child</option>
-                            <option value="other">Other</option>
+                            <option value="spouse">{t('Spouse / Partner')}</option>
+                            <option value="parent">{t('Parent')}</option>
+                            <option value="child">{t('Child')}</option>
+                            <option value="other">{t('Other')}</option>
                         </select>
                     </div>
 
@@ -308,50 +315,40 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                         {isInviting ? (
                             <>
                                 <Loader2 className="animate-spin" size={18} />
-                                <span>Sending...</span>
+                                <span>{t('Sending...')}</span>
                             </>
                         ) : (
-                            <span>Send Invite</span>
+                            <span>{t('Send Invite')}</span>
                         )}
                     </button>
                 </div>
             </Modal>
 
             {/* Global Settings Modal */}
-            <Modal isOpen={isSettingsModalOpen} onClose={() => setIsSettingsModalOpen(false)} title="App Configuration">
+            <Modal isOpen={isSettingsModalOpen} onClose={() => setIsSettingsModalOpen(false)} title={t('App Configuration')}>
                  <div className="space-y-6">
                     {/* Currency */}
                     <div>
                         <div className="flex items-center gap-2 mb-2 text-slate-700 font-bold">
                             <Coins size={18} />
-                            <h3>Currency</h3>
+                            <h3>{t('Currency')}</h3>
                         </div>
-                        <select 
+                        <CurrencySelect
+                            aria-label={t('Currency')}
                             value={tempSettings.currency}
-                            onChange={(e) => setTempSettings({...tempSettings, currency: e.target.value})}
+                            onChange={currency => setTempSettings({...tempSettings, currency})}
                             className="w-full p-3 glass-field rounded-xl"
-                        >
-                             {WORLD_CURRENCIES.map(curr => (
-                                <option key={curr.code} value={curr.code}>{curr.code} - {curr.name}</option>
-                            ))}
-                        </select>
+                        />
+                        <p className="text-xs text-slate-600 mt-1">{t('For totals. Each income, bill and subscription keeps its own currency.')}</p>
                     </div>
 
                     {/* Language */}
                     <div>
                         <div className="flex items-center gap-2 mb-2 text-slate-700 font-bold">
                             <Globe size={18} />
-                            <h3>Language</h3>
+                            <h3>{t('Language')}</h3>
                         </div>
-                         <select 
-                            value={tempSettings.language}
-                            onChange={(e) => setTempSettings({...tempSettings, language: e.target.value})}
-                            className="w-full p-3 glass-field rounded-xl"
-                        >
-                            {WORLD_LANGUAGES.map(lang => (
-                                <option key={lang.code} value={lang.code}>{lang.name}</option>
-                            ))}
-                        </select>
+                        <LanguageSelect value={tempSettings.language} onChange={language => setTempSettings({...tempSettings, language})} className="w-full" />
                     </div>
 
                     <hr className="border-slate-900/10" />
@@ -360,34 +357,34 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                     <div>
                         <div className="flex items-center gap-2 mb-2 text-slate-700 font-bold">
                             <Brain size={18} />
-                            <h3>AI Configuration</h3>
+                            <h3>{t('AI Configuration')}</h3>
                         </div>
                         
                         <div className="space-y-4 glass-inset p-4 rounded-xl">
                              {/* Provider */}
                             <div>
-                                <label className="block text-xs font-medium text-slate-600 mb-1">AI Provider</label>
+                                <label className="block text-xs font-medium text-slate-600 mb-1">{t('AI Provider')}</label>
                                 <select 
                                     value={tempSettings.aiProvider}
                                     onChange={(e) => setTempSettings({...tempSettings, aiProvider: e.target.value as any})}
                                     className="w-full p-3 glass-field rounded-xl"
                                 >
-                                    <option value="gemini">Google Gemini</option>
-                                    <option value="openai">OpenAI (ChatGPT)</option>
-                                    <option value="custom">Custom (Other)</option>
+                                    <option value="gemini">{t('Google Gemini')}</option>
+                                    <option value="openai">{t('OpenAI (ChatGPT)')}</option>
+                                    <option value="custom">{t('Custom (Other)')}</option>
                                 </select>
                             </div>
 
                             {/* API Key */}
                             <div>
-                                <label className="block text-xs font-medium text-slate-600 mb-1">API Key</label>
+                                <label className="block text-xs font-medium text-slate-600 mb-1">{t('API Key')}</label>
                                 <div className="relative">
                                     <Key size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
                                     <input 
                                         type="password"
                                         value={tempSettings.aiApiKey}
                                         onChange={(e) => setTempSettings({...tempSettings, aiApiKey: e.target.value})}
-                                        placeholder={tempSettings.aiProvider === 'gemini' ? "Using default key if empty" : "sk-..."}
+                                        placeholder={tempSettings.aiProvider === 'gemini' ? t('Using default key if empty') : t('sk-...')}
                                         className="w-full pl-10 p-3 glass-field rounded-xl"
                                     />
                                 </div>
@@ -395,13 +392,13 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
 
                              {/* Model Selection */}
                             <div>
-                                <label className="block text-xs font-medium text-slate-600 mb-1">Model Name</label>
+                                <label className="block text-xs font-medium text-slate-600 mb-1">{t('Model Name')}</label>
                                 <div className="relative">
                                     <input 
                                         type="text"
                                         value={tempSettings.aiModel}
                                         onChange={(e) => setTempSettings({...tempSettings, aiModel: e.target.value})}
-                                        placeholder={tempSettings.aiProvider === 'gemini' ? "gemini-2.5-flash" : "gpt-4o"}
+                                        placeholder={tempSettings.aiProvider === 'gemini' ? t('gemini-2.5-flash') : t('gpt-4o')}
                                         className="w-full p-3 glass-field rounded-xl"
                                         list="model-suggestions"
                                     />
@@ -413,7 +410,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                                         <option value="gpt-3.5-turbo" />
                                     </datalist>
                                 </div>
-                                <p className="text-[10px] text-slate-600 mt-1">Enter the exact model ID (e.g., gemini-2.5-flash, gpt-4o)</p>
+                                <p className="text-[10px] text-slate-600 mt-1">{t('Enter the exact model ID (e.g., gemini-2.5-flash, gpt-4o)')}</p>
                             </div>
                         </div>
                     </div>
@@ -422,7 +419,7 @@ const AdminFeature: React.FC<AdminFeatureProps> = ({
                         onClick={handleSaveSettings}
                         className="w-full bg-indigo-600 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-indigo-900/20"
                     >
-                        Save Configuration
+                        {t('Save Configuration')}
                     </button>
                  </div>
             </Modal>

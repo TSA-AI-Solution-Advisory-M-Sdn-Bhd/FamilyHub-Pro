@@ -1,4 +1,5 @@
 import { AppSettings } from '../types';
+import { readImage } from './image';
 
 export interface AiMessage { role: 'user' | 'model'; text: string }
 /** A photo or PDF as a data URL */
@@ -6,6 +7,20 @@ export interface AiFile { name: string; dataUrl: string }
 
 export const hasAiKey = (settings: AppSettings) =>
   Boolean(settings.aiApiKey || (settings.aiProvider !== 'openai' && import.meta.env.VITE_GOOGLE_AI_KEY));
+
+const MAX_PDF_BYTES = 10 * 1024 * 1024;
+
+/** Shrinks a photo, or takes a PDF as it is */
+export const readAiFile = async (file: File): Promise<AiFile> => {
+  if (file.type !== 'application/pdf') return { name: file.name, dataUrl: await readImage(file, 2000) };
+  if (file.size > MAX_PDF_BYTES) throw new Error('PDF too large');
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: file.name, dataUrl: reader.result as string });
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+};
 
 const parse = (raw: string) => JSON.parse(raw.replace(/^\s*```(?:json)?|```\s*$/g, ''));
 

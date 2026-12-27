@@ -2,6 +2,7 @@ import React from 'react';
 import { AppSettings, MeetingEntry } from '../../types';
 import { YearStats } from '../../services/meeting/stats';
 import { EVERYONE, QUESTIONS, answerId, questionLabel } from '../../services/meeting/model';
+import { t, tName } from '../../services/i18n';
 
 /** What every step of the meeting page works with */
 export interface StepProps {
@@ -28,7 +29,7 @@ export const Card: React.FC<{ title: string; note?: React.ReactNode; action?: Re
 
 export const PersonSelect: React.FC<{ id: string; people: string[]; value: string; onChange: (person: string) => void }> = ({ id, people, value, onChange }) => (
   <select id={id} value={value || EVERYONE} onChange={event => onChange(event.target.value)} className="w-full glass-field rounded-xl p-3 text-sm">
-    {[EVERYONE, ...people, ...(value && value !== EVERYONE && !people.includes(value) ? [value] : [])].map(name => <option key={name}>{name}</option>)}
+    {[EVERYONE, ...people, ...(value && value !== EVERYONE && !people.includes(value) ? [value] : [])].map(name => <option key={name} value={name}>{tName(name)}</option>)}
   </select>
 );
 
@@ -37,7 +38,7 @@ export const Answers: React.FC<Pick<StepProps, 'year' | 'people' | 'entries'> & 
   const answers = people.flatMap(person => entries.filter(entry => entry.id === answerId(year, question, person) && entry.text));
   return (
     <Card title={questionLabel(question, year)}>
-      {answers.length === 0 ? <p className="text-sm text-slate-600">Nobody has written an answer yet. Ask around the table.</p> : (
+      {answers.length === 0 ? <p className="text-sm text-slate-600">{t('Nobody has written an answer yet. Ask around the table.')}</p> : (
         <ul className="grid sm:grid-cols-2 gap-3">
           {answers.map(answer => (
             <li key={answer.id} className="glass-inset rounded-2xl p-4">

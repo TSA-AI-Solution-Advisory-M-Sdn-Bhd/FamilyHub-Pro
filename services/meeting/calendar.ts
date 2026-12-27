@@ -1,5 +1,7 @@
-import { MeetingEntry, Reminder } from '../../types';
+import { MeetingEntry } from '../../types';
+import { PlannedReminder } from '../reminders';
 import { EVERYONE, isoDate } from './model';
+import { t } from '../i18n';
 
 /** The last Sunday of a month (1 to 12), moved back by a number of weeks */
 const sunday = (year: number, month: number, weeksBack = 0) => {
@@ -11,10 +13,8 @@ const sunday = (year: number, month: number, weeksBack = 0) => {
 export const checkInDates = (planYear: number) => [3, 6, 9].map(month => sunday(planYear, month));
 export const nextMeetingDate = (planYear: number) => sunday(planYear, 12, 2); // Clear of Christmas and New Year
 
-export type PlannedReminder = Pick<Reminder, 'id' | 'title' | 'date' | 'time' | 'person'>;
-
 export const meetingReminder = (meeting: MeetingEntry): PlannedReminder => ({
-  id: `meeting-${meeting.id}`, title: `Family meeting${meeting.text.trim() ? `, ${meeting.text.trim()}` : ''}`,
+  id: `meeting-${meeting.id}`, title: `${t('Family meeting')}${meeting.text.trim() ? `, ${meeting.text.trim()}` : ''}`,
   date: meeting.date, time: meeting.time || '20:00', person: EVERYONE,
 });
 
@@ -26,27 +26,12 @@ export const planReminders = (year: number, entries: MeetingEntry[]): PlannedRem
   return [
     ...(meeting ? [meetingReminder(meeting)] : []),
     ...dated.map(entry => ({
-      id: `meeting-${entry.id}`, title: entry.kind === 'goal' ? `Goal: ${entry.text}` : entry.text,
+      id: `meeting-${entry.id}`, title: entry.kind === 'goal' ? t('Goal: {goal}', { goal: entry.text }) : entry.text,
       date: entry.date, time: '09:00', person: entry.person || EVERYONE,
     })),
     ...checkInDates(year + 1).map((date, i) => ({
-      id: `meeting-${year}-checkin-${i + 1}`, title: `Family check-in: how are our ${year + 1} goals?`, date, time: '20:00', person: EVERYONE,
+      id: `meeting-${year}-checkin-${i + 1}`, title: t('Family check-in: how are our {year} goals?', { year: year + 1 }), date, time: '20:00', person: EVERYONE,
     })),
-    { id: `meeting-${year}-next`, title: `Family meeting: look back on ${year + 1}`, date: nextMeetingDate(year + 1), time: '20:00', person: EVERYONE },
+    { id: `meeting-${year}-next`, title: t('Family meeting: look back on {year}', { year: year + 1 }), date: nextMeetingDate(year + 1), time: '20:00', person: EVERYONE },
   ].sort((a, b) => a.date.localeCompare(b.date));
-};
-
-/** What has to change in the calendar so that it matches the plan */
-export const calendarChanges = (year: number, planned: PlannedReminder[], reminders: Reminder[]) => {
-  const current = new Map(reminders.map(reminder => [reminder.id, reminder]));
-  const ids = new Set(planned.map(item => item.id));
-  return {
-    add: planned.filter(item => !current.has(item.id)),
-    update: planned.filter(item => {
-      const reminder = current.get(item.id);
-      return reminder && (['title', 'date', 'time', 'person'] as const).some(key => reminder[key] !== item[key]);
-    }),
-    // Removed from the plan after it was added. Finished ones stay as a record.
-    remove: reminders.filter(reminder => reminder.id.startsWith(`meeting-${year}-`) && !ids.has(reminder.id) && !reminder.completed),
-  };
 };
